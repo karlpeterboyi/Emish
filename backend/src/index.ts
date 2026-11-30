@@ -16,6 +16,7 @@ import whatsappRoutes from './routes/whatsapp.js';
 import uploadRoutes from './routes/uploads.js';
 import serviceRoutes from './routes/services.js';
 import bookingRoutes from './routes/bookings.js';
+import courseRoutes from './routes/courses.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { bootstrapDatabase } from './bootstrapDb.js';
 
@@ -82,6 +83,7 @@ app.use('/api/whatsapp', whatsappRoutes);
 app.use('/api/uploads', uploadRoutes);
 app.use('/api/services', serviceRoutes);
 app.use('/api/bookings', bookingRoutes);
+app.use('/api/courses', courseRoutes);
 app.use('/uploads', express.static('uploads'));
 
 app.use(errorHandler);

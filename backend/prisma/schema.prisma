@@ -263,6 +263,52 @@ model Booking {
   notes           String?
   price           Int
   paymentStatus   PaymentStatus @default(PENDING)
+  pesapalTrackingId String?
+  pesapalMerchantRef String?
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
+}
+
+model Course {
+  id              String   @id @default(uuid())
+  slug            String   @unique
+  nameEn          String
+  nameSw          String
+  descriptionEn   String
+  descriptionSw   String
+  durationMonths  Int      @default(3)
+  price           Int
+  compareAtPrice  Int?
+  includesEn      String   // bullet points newline-separated
+  includesSw      String
+  bonusesEn       String?
+  bonusesSw       String?
+  campuses        String   @default("Dar es Salaam (Sinza Mori), Arusha, Dodoma")
+  imageUrl        String?
+  isActive        Boolean  @default(true)
+  isFeatured      Boolean  @default(false)
+  sortOrder       Int      @default(0)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  enrollments     CourseEnrollment[]
+}
+
+model CourseEnrollment {
+  id                String        @id @default(uuid())
+  enrollmentNumber  String        @unique
+  courseId          String
+  course            Course        @relation(fields: [courseId], references: [id])
+  customerName      String
+  customerPhone     String
+  customerEmail     String?
+  campus            String        // Dar | Arusha | Dodoma
+  preferredStart    String?       // free text month/date
+  notes             String?
+  price             Int
+  status            String        @default("PENDING") // PENDING CONFIRMED CANCELLED
+  paymentStatus     PaymentStatus @default(PENDING)
+  pesapalTrackingId String?
+  pesapalMerchantRef String?
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
 }

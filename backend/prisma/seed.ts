@@ -1,6 +1,6 @@
 import { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcryptjs';
-import { EMISH_SERVICES, EMISH_SERVICE_CATEGORIES, EMISH_PRODUCTS } from './emish-catalog';
+import { EMISH_SERVICES, EMISH_SERVICE_CATEGORIES, EMISH_PRODUCTS, EMISH_COURSES } from './emish-catalog';
 
 const prisma = new PrismaClient();
 
@@ -406,6 +406,48 @@ async function main() {
     update: {},
     create: { key: 'commission_rate_services', value: '0.05' },
   });
+
+  // —— Beauty College courses ——
+  for (const c of EMISH_COURSES) {
+    await prisma.course.upsert({
+      where: { slug: c.slug },
+      update: {
+        nameEn: c.nameEn,
+        nameSw: c.nameSw,
+        descriptionEn: c.descriptionEn,
+        descriptionSw: c.descriptionSw,
+        durationMonths: c.durationMonths,
+        price: c.price,
+        includesEn: c.includesEn,
+        includesSw: c.includesSw,
+        bonusesEn: c.bonusesEn,
+        bonusesSw: c.bonusesSw,
+        campuses: c.campuses,
+        isFeatured: c.isFeatured,
+        sortOrder: c.sortOrder,
+        isActive: true,
+      },
+      create: {
+        slug: c.slug,
+        nameEn: c.nameEn,
+        nameSw: c.nameSw,
+        descriptionEn: c.descriptionEn,
+        descriptionSw: c.descriptionSw,
+        durationMonths: c.durationMonths,
+        price: c.price,
+        includesEn: c.includesEn,
+        includesSw: c.includesSw,
+        bonusesEn: c.bonusesEn,
+        bonusesSw: c.bonusesSw,
+        campuses: c.campuses,
+        isFeatured: c.isFeatured,
+        sortOrder: c.sortOrder,
+        isActive: true,
+      },
+    });
+  }
+  console.log('   Courses:', EMISH_COURSES.length);
+
   console.log('   Settings: commission 5% products + services');
 
 }

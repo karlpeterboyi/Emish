@@ -1610,3 +1610,56 @@ export const EMISH_PRODUCTS = [
   },
 ];
 
+
+
+/** Emish Beauty College — Sinza Mori · Arusha · Dodoma */
+export const EMISH_COURSES = [
+  {
+    slug: 'beauty-basics-3-months',
+    nameEn: 'Beauty Basics Package (3 months)',
+    nameSw: 'Ada ya msingi ya urembo (Miezi 3)',
+    descriptionEn: 'Foundation beauty skills for beginners at Emish Beauty College. Campuses: Dar es Salaam (Sinza Mori), Arusha, Dodoma.',
+    descriptionSw: 'Mafunzo ya msingi ya urembo kwa wanaoanza Emish Beauty College. Vyuo: Dar (Sinza Mori), Arusha, Dodoma.',
+    durationMonths: 3,
+    price: 580000,
+    includesEn: 'Hair dressing\nMakeup\nAll braiding styles (kusuka mitindo yote)\nWig sewing (kushonea mawigi)',
+    includesSw: 'Hair dressing\nMakeup\nKusuka mitindo yote\nKushonea mawigi',
+    bonusesEn: 'Business of beauty (how to grow & run a beauty business)\nCustomer service & money management\nPricing, budgeting & profit strategies',
+    bonusesSw: 'Kujifunza kukuza na kuendesha biashara ya urembo\nUjuzi wa masoko, huduma kwa wateja na usimamizi wa fedha\nUpangaji wa bei, bajeti na njia za kupata faida',
+    campuses: 'Dar es Salaam (Sinza Mori), Arusha, Dodoma',
+    isFeatured: true,
+    sortOrder: 1,
+  },
+  {
+    slug: 'beauty-plus-4-months',
+    nameEn: 'Beauty Plus Package (4 months)',
+    nameSw: 'Ada ya urembo plus (Miezi 4)',
+    descriptionEn: 'Extended beauty training including waxing, basic facial, nails. Emish Beauty College — Sinza, Arusha, Dodoma.',
+    descriptionSw: 'Mafunzo ya kina ya urembo yakijumuisha waxing, facial ya kawaida, kucha. Emish Beauty College.',
+    durationMonths: 4,
+    price: 830000,
+    includesEn: 'Hair dressing\nMakeup\nAll braiding styles\nWig sewing\nWaxing\nFacial treatment (standard method)\nPedicure & Manicure',
+    includesSw: 'Hair dressing\nMakeup\nKusuka mitindo yote\nKushonea mawigi\nWaxing\nFacial treatment (kwa njia ya kawaida)\nPedicure & Manicure',
+    bonusesEn: 'Business of beauty\nCustomer service & money management\nPricing, budgeting & profit strategies',
+    bonusesSw: 'Kujifunza kukuza na kuendesha biashara ya urembo\nUjuzi wa masoko, huduma kwa wateja na usimamizi wa fedha\nUpangaji wa bei, bajeti na njia za kupata faida',
+    campuses: 'Dar es Salaam (Sinza Mori), Arusha, Dodoma',
+    isFeatured: true,
+    sortOrder: 2,
+  },
+  {
+    slug: 'beauty-pro-spa-4-months',
+    nameEn: 'Professional Beauty & Spa Package (4 months)',
+    nameSw: 'Ada ya kitaalamu ya urembo na spa (Miezi 4)',
+    descriptionEn: 'Full beauty & spa training including 5 facial machine techniques, gel nails. Emish Beauty College.',
+    descriptionSw: 'Mafunzo yote ya urembo na spa ikiwemo aina 5 za facial kwa machine, kucha gel. Emish Beauty College.',
+    durationMonths: 4,
+    price: 1080000,
+    includesEn: 'All beauty & spa modules including 5 facial treatments using machine\nPedicure & Manicure (nail extension & colour application)',
+    includesSw: 'Mafunzo yote ya urembo na spa ikiwemo aina (5) za facial kutumia machine\nPedicure & Manicure (kubandika kucha na kupaka rangi)',
+    bonusesEn: 'Business of beauty\nCustomer service & money management\nPricing, budgeting & profit strategies',
+    bonusesSw: 'Kujifunza kukuza na kuendesha biashara ya urembo\nUjuzi wa masoko, huduma kwa wateja na usimamizi wa fedha\nUpangaji wa bei, bajeti na njia za kupata faida',
+    campuses: 'Dar es Salaam (Sinza Mori), Arusha, Dodoma',
+    isFeatured: true,
+    sortOrder: 3,
+  },
+];

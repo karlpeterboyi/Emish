@@ -44,35 +44,45 @@ const LANG_PICK =
 function menuText(lang: Lang): string {
   if (lang === 'en') {
     return (
-      `*Emish Beauty Spa* ✨\n` +
-      `Welcome! Choose:\n\n` +
-      `*1* — Shop products\n` +
-      `*2* — Book a service\n` +
-      `*3* — Order / booking status\n` +
-      `*4* — Talk to us (human)\n` +
-      `*5* — Change language (Chagua lugha)\n\n` +
-      `Or type:\n` +
-      `ORDER <product>\n` +
-      `BOOK <service>\n` +
-      `PAY <reference>\n` +
-      `STATUS <reference>\n\n` +
-      `Dar · Arusha · Dodoma\n0672 283 434`
+      `*Emish Beauty Spa* ✨
+Welcome! Choose:
+
+*1* — Shop products
+*2* — Book a service
+*3* — Order / booking status
+*4* — Talk to us (human)
+*5* — Change language
+*6* — Beauty College courses
+
+Or type:
+ORDER <product>
+BOOK <service>
+PAY <reference>
+STATUS <reference>
+
+Dar · Arusha · Dodoma
+0672 283 434`
     );
   }
   return (
-    `*Emish Beauty Spa* ✨\n` +
-    `Karibu! Chagua:\n\n` +
-    `*1* — Nunua bidhaa\n` +
-    `*2* — Weka nafasi ya huduma\n` +
-    `*3* — Hali ya oda / booking\n` +
-    `*4* — Ongea na mhudumu\n` +
-    `*5* — Badilisha lugha\n\n` +
-    `Au andika:\n` +
-    `ORDER <bidhaa>\n` +
-    `BOOK <huduma>\n` +
-    `PAY <namba>\n` +
-    `STATUS <namba>\n\n` +
-    `Dar · Arusha · Dodoma\n0672 283 434`
+    `*Emish Beauty Spa* ✨
+Karibu! Chagua:
+
+*1* — Nunua bidhaa
+*2* — Weka nafasi ya huduma
+*3* — Hali ya oda / booking
+*4* — Ongea na mhudumu
+*5* — Badilisha lugha
+*6* — Kozi za Beauty College
+
+Au andika:
+ORDER <bidhaa>
+BOOK <huduma>
+PAY <namba>
+STATUS <namba>
+
+Dar · Arusha · Dodoma
+0672 283 434`
   );
 }
 
@@ -671,7 +681,40 @@ router.post('/webhook', async (req, res) => {
       return;
     }
 
-        if (upper === '4') {
+    
+    // 6 — Beauty College courses
+    if (upper === '6' || upper === 'COURSES' || upper === 'COURSE' || upper === 'KOZI' || upper === 'COLLEGE') {
+      const courses = await prisma.course.findMany({
+        where: { isActive: true },
+        orderBy: { sortOrder: 'asc' },
+      });
+      if (!courses.length) {
+        await reply(
+          from,
+          langOf(session) === 'en'
+            ? 'Courses coming soon. Call 0672 283 434 · 0746 541 544'
+            : 'Kozi zinakuja hivi karibuni. Piga 0672 283 434 · 0746 541 544'
+        );
+        return;
+      }
+      const lines = courses.map(
+        (c, i) =>
+          `*${i + 1}.* *${c.nameEn}*\n  TZS ${c.price.toLocaleString()} · Miezi ${c.durationMonths}\n  ${c.nameSw}`
+      );
+      const foot =
+        langOf(session) === 'en'
+          ? `\n\nCampuses: Sinza Mori (Dar) · Arusha · Dodoma\nEnroll: https://www.emish.store/courses.html\nWhatsApp 0672 283 434`
+          : `\n\nVyuo: Sinza Mori (Dar) · Arusha · Dodoma\nJiandikishe: https://www.emish.store/courses.html\nWhatsApp 0672 283 434`;
+      await reply(
+        from,
+        (langOf(session) === 'en' ? '*Emish Beauty College — Courses*\n\n' : '*Emish Beauty College — Kozi*\n\n') +
+          lines.join('\n\n') +
+          foot
+      );
+      return;
+    }
+
+    if (upper === '4') {
       await reply(from, L.human);
       return;
     }

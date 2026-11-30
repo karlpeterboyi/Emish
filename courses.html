@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Beauty College Courses | Emish Beauty Spa</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = { theme: { extend: {
+      colors: {
+        primary: { 50:'#fdf2f8',100:'#fce7f3',200:'#fbcfe8',500:'#ec4899',600:'#db2777',700:'#be185d',800:'#9d174d',900:'#831843' },
+        cream: '#fef7f0', gold: { 500:'#f59e0b' }
+      },
+      fontFamily: { display: ['Playfair Display','serif'], sans: ['Inter','system-ui','sans-serif'] }
+    }}}
+  </script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="bg-cream font-sans text-gray-800 antialiased">
+  <div class="bg-primary-800 text-white text-center py-2 text-sm">
+    Emish Beauty College · Sinza Mori · Arusha · Dodoma · Kozi zinazotolewa bure za biashara
+  </div>
+  <nav class="sticky top-0 z-50 bg-white/95 backdrop-blur border-b border-primary-100 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 h-14 flex items-center justify-between">
+      <a href="index.html" class="flex items-center gap-2">
+        <img src="images/brand/logo.jpg" alt="Emish" class="h-9 object-contain" onerror="this.style.display='none'">
+        <span class="font-display font-bold text-primary-900">Emish</span>
+      </a>
+      <div class="flex gap-4 text-sm">
+        <a href="products.html" class="text-gray-600">Shop</a>
+        <a href="services.html" class="text-gray-600">Services</a>
+        <a href="courses.html" class="text-primary-700 font-semibold">Courses</a>
+        <a href="booking.html" class="text-gray-600">Book</a>
+      </div>
+    </div>
+  </nav>
+
+  <header class="bg-gradient-to-br from-primary-900 via-primary-800 to-primary-700 text-white py-12 px-4">
+    <div class="max-w-4xl mx-auto text-center">
+      <p class="text-primary-200 text-sm uppercase tracking-widest mb-2">Emish Beauty College</p>
+      <h1 class="font-display text-3xl md:text-4xl font-bold mb-3">Ada zetu · Our courses</h1>
+      <p class="text-primary-100 max-w-2xl mx-auto text-sm md:text-base">
+        Professional beauty training in <strong>Dar es Salaam (Sinza Mori)</strong>, <strong>Arusha</strong> & <strong>Dodoma</strong>.
+        Free business modules included with every package.
+      </p>
+      <p class="mt-4 text-sm">WhatsApp <a class="underline" href="https://wa.me/255672283434">0672 283 434</a> · <a class="underline" href="https://wa.me/255746541544">0746 541 544</a>
+        · IG <a class="underline" href="https://instagram.com/emish_beauty_college" target="_blank" rel="noopener">@emish_beauty_college</a></p>
+    </div>
+  </header>
+
+  <main class="max-w-5xl mx-auto px-4 py-10">
+    <div id="list" class="grid md:grid-cols-3 gap-6">
+      <p class="text-gray-500 col-span-full">Loading courses…</p>
+    </div>
+
+    <section id="enrollBox" class="hidden mt-12 bg-white rounded-2xl border border-primary-100 shadow-lg p-6 max-w-lg mx-auto">
+      <h2 class="font-display text-xl font-bold text-primary-900 mb-1">Enroll / Jiandikishe</h2>
+      <p id="enrollCourse" class="text-sm text-gray-500 mb-4"></p>
+      <form id="enrollForm" class="space-y-3">
+        <input type="hidden" id="courseSlug">
+        <input required id="name" class="w-full border rounded-xl px-3 py-2.5" placeholder="Full name / Jina kamili">
+        <input required id="phone" class="w-full border rounded-xl px-3 py-2.5" placeholder="Phone 07…">
+        <input id="email" type="email" class="w-full border rounded-xl px-3 py-2.5" placeholder="Email (optional)">
+        <select required id="campus" class="w-full border rounded-xl px-3 py-2.5">
+          <option value="">Campus / Chuo *</option>
+          <option value="Dar es Salaam">Dar es Salaam (Sinza Mori)</option>
+          <option value="Arusha">Arusha</option>
+          <option value="Dodoma">Dodoma</option>
+        </select>
+        <input id="start" class="w-full border rounded-xl px-3 py-2.5" placeholder="Preferred start (e.g. January 2027)">
+        <button type="submit" class="w-full py-3 bg-primary-600 text-white rounded-full font-semibold">Continue to payment</button>
+      </form>
+      <p id="enrollMsg" class="text-sm mt-3 text-center"></p>
+    </section>
+
+    <section class="mt-14 bg-primary-50 rounded-2xl p-6 border border-primary-100">
+      <h3 class="font-bold text-primary-900 mb-2">Kozi zinazotolewa bure · Free with every package</h3>
+      <ul class="text-sm text-gray-700 space-y-1 list-disc list-inside">
+        <li>Kujifunza kukuza na kuendesha biashara ya urembo</li>
+        <li>Ujuzi wa masoko, huduma kwa wateja na usimamizi wa fedha</li>
+        <li>Upangaji wa bei, bajeti na njia za kupata faida</li>
+      </ul>
+    </section>
+  </main>
+
+  <div id="site-footer"></div>
+  <script src="js/footer.js"></script>
+  <script src="js/nav.js"></script>
+  <script>
+    var API = (function () {
+      var s = localStorage.getItem('emish_api_url') || localStorage.getItem('niffer_api_url');
+      var h = location.hostname;
+      if (h !== 'localhost' && h !== '127.0.0.1' && s && s.indexOf('localhost') >= 0) s = null;
+      if (s) return s.replace(/\/$/, '');
+      if (h === 'localhost' || h === '127.0.0.1') return 'http://localhost:4000/api';
+      return 'https://emish-api.onrender.com/api';
+    })();
+
+    function money(n) {
+      return new Intl.NumberFormat('en-TZ').format(n || 0) + '/=';
+    }
+    function bullets(s) {
+      return String(s || '').split(/\n+/).filter(Boolean).map(function (x) {
+        return '<li>' + x.replace(/</g, '') + '</li>';
+      }).join('');
+    }
+
+    async function load() {
+      var el = document.getElementById('list');
+      try {
+        var r = await fetch(API + '/courses');
+        var j = await r.json();
+        var list = j.data || [];
+        if (!list.length) {
+          el.innerHTML = '<p class="text-gray-500 col-span-full">Courses will appear after catalog seed (SEED_CATALOG=1 on API).</p>';
+          return;
+        }
+        el.innerHTML = list.map(function (c) {
+          return '<article class="bg-white rounded-2xl border border-primary-100 shadow-sm overflow-hidden flex flex-col">' +
+            '<div class="bg-primary-800 text-white p-4">' +
+              '<p class="text-2xl font-bold">' + money(c.price) + '</p>' +
+              '<p class="text-primary-200 text-sm">Miezi ' + c.durationMonths + ' · ' + c.durationMonths + ' months</p>' +
+            '</div>' +
+            '<div class="p-5 flex-1 flex flex-col">' +
+              '<h2 class="font-semibold text-primary-900 mb-1">' + c.nameEn + '</h2>' +
+              '<p class="text-xs text-gray-500 mb-3">' + (c.nameSw || '') + '</p>' +
+              '<ul class="text-sm text-gray-700 space-y-1 list-disc list-inside mb-4">' + bullets(c.includesEn) + '</ul>' +
+              '<p class="text-[11px] text-gray-400 mb-4">Campuses: ' + (c.campuses || 'Sinza · Arusha · Dodoma') + '</p>' +
+              '<button type="button" data-slug="' + c.slug + '" data-name="' + String(c.nameEn).replace(/"/g, '') + '" data-price="' + c.price + '" ' +
+                'class="enroll mt-auto w-full py-2.5 bg-primary-600 text-white rounded-full text-sm font-medium">Enroll / Jiandikishe</button>' +
+            '</div></article>';
+        }).join('');
+        document.querySelectorAll('.enroll').forEach(function (b) {
+          b.onclick = function () {
+            document.getElementById('enrollBox').classList.remove('hidden');
+            document.getElementById('courseSlug').value = b.dataset.slug;
+            document.getElementById('enrollCourse').textContent = b.dataset.name + ' · ' + money(b.dataset.price);
+            document.getElementById('enrollBox').scrollIntoView({ behavior: 'smooth' });
+          };
+        });
+      } catch (e) {
+        el.innerHTML = '<p class="text-red-600">Could not load courses. Is the API online?</p>';
+      }
+    }
+
+    document.getElementById('enrollForm').onsubmit = async function (e) {
+      e.preventDefault();
+      var msg = document.getElementById('enrollMsg');
+      msg.textContent = 'Submitting…';
+      try {
+        var r = await fetch(API + '/courses/enroll', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            courseSlug: document.getElementById('courseSlug').value,
+            customerName: document.getElementById('name').value.trim(),
+            customerPhone: document.getElementById('phone').value.trim(),
+            customerEmail: document.getElementById('email').value.trim(),
+            campus: document.getElementById('campus').value,
+            preferredStart: document.getElementById('start').value.trim()
+          })
+        });
+        var j = await r.json();
+        if (!r.ok) throw new Error(j.error || j.message || 'Failed');
+        var d = j.data;
+        var pay = 'pay.html?order=' + encodeURIComponent(d.enrollmentNumber) +
+          '&amount=' + d.price + '&type=course';
+        // also support enrollment query
+        pay = 'pay.html?booking=' + encodeURIComponent(d.enrollmentNumber) +
+          '&amount=' + d.price + '&type=course';
+        msg.innerHTML = '✅ Enrollment <strong>' + d.enrollmentNumber + '</strong><br>Continue to pay:';
+        location.href = pay;
+      } catch (err) {
+        msg.textContent = err.message || 'Error';
+        msg.className = 'text-sm mt-3 text-center text-red-600';
+      }
+    };
+
+    load();
+  </script>
+</body>
+</html>
