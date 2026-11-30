@@ -93,6 +93,21 @@
         return;
       }
       try {
+        if (type === 'course' || String(ref).indexOf('EC-') === 0) {
+          type = 'course';
+          var rc = await fetch(API + '/payments/course-status/' + encodeURIComponent(ref));
+          var jc = await rc.json();
+          var dc = jc.data || {};
+          amount = dc.price || amount;
+          el.innerHTML =
+            '<p class="text-xs text-gray-500">Beauty College enrollment</p>' +
+            '<p class="font-bold text-lg">' + (dc.enrollmentNumber || ref) + '</p>' +
+            '<p class="text-sm text-gray-600">' + (dc.courseName || '') + '</p>' +
+            '<p class="text-sm text-gray-500">' + (dc.campus || '') + '</p>' +
+            '<p class="text-primary-700 font-bold text-xl mt-3">' + money(amount) + '</p>' +
+            '<p class="text-xs mt-1">Payment: ' + (dc.paymentStatus || 'PENDING') + '</p>';
+          return;
+        }
         if (type === 'booking' || String(ref).indexOf('EB-') === 0) {
           type = 'booking';
           var r = await fetch(API + '/payments/booking-status/' + encodeURIComponent(ref));
@@ -132,12 +147,17 @@
       var msg = document.getElementById('msg');
       msg.textContent = 'Connecting to Pesapal…';
       try {
-        var path = (type === 'booking' || String(ref).indexOf('EB-') === 0)
-          ? '/payments/initiate-booking'
-          : '/payments/initiate';
-        var body = (type === 'booking' || String(ref).indexOf('EB-') === 0)
-          ? { bookingNumber: ref }
-          : { orderNumber: ref };
+        var path, body;
+        if (type === 'course' || String(ref).indexOf('EC-') === 0) {
+          path = '/payments/initiate-course';
+          body = { enrollmentNumber: ref };
+        } else if (type === 'booking' || String(ref).indexOf('EB-') === 0) {
+          path = '/payments/initiate-booking';
+          body = { bookingNumber: ref };
+        } else {
+          path = '/payments/initiate';
+          body = { orderNumber: ref };
+        }
         var r = await fetch(API + path, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },

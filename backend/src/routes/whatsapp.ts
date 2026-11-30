@@ -398,6 +398,112 @@ router.post('/webhook', async (req, res) => {
       }
 
       // Browse services by category (must stay above menu 1/2)
+
+      if (session.step === 'course_list') {
+        const list = (session.data.lastCourseList || []) as any[];
+        const asNum = parseInt(text, 10);
+        if (!(String(asNum) === text.trim() && asNum >= 1 && asNum <= list.length)) {
+          await reply(
+            from,
+            langOf(session) === 'en'
+              ? 'Reply with a course number from the list (e.g. 1).'
+              : 'Jibu namba ya kozi kutoka orodha (mfano 1).'
+          );
+          return;
+        }
+        const c = list[asNum - 1];
+        session.step = 'course_name';
+        session.data = {
+          ...session.data,
+          courseId: c.id,
+          courseSlug: c.slug,
+          courseName: c.nameEn,
+          coursePrice: c.price,
+        };
+        await reply(
+          from,
+          `*${c.nameEn}*\nTZS ${Number(c.price).toLocaleString()} · Miezi ${c.durationMonths}\n\n` +
+            (langOf(session) === 'en' ? 'Your full name?' : 'Jina lako kamili?')
+        );
+        return;
+      }
+
+      if (session.step === 'course_name') {
+        session.data.customerName = text;
+        session.step = 'course_campus';
+        await reply(
+          from,
+          langOf(session) === 'en'
+            ? 'Choose campus:\n*1* — Dar es Salaam (Sinza Mori)\n*2* — Arusha\n*3* — Dodoma'
+            : 'Chagua chuo:\n*1* — Dar es Salaam (Sinza Mori)\n*2* — Arusha\n*3* — Dodoma'
+        );
+        return;
+      }
+
+      if (session.step === 'course_campus') {
+        const map: Record<string, string> = {
+          '1': 'Dar es Salaam (Sinza Mori)',
+          '2': 'Arusha',
+          '3': 'Dodoma',
+          DAR: 'Dar es Salaam (Sinza Mori)',
+          'DAR ES SALAAM': 'Dar es Salaam (Sinza Mori)',
+          SINZA: 'Dar es Salaam (Sinza Mori)',
+          ARUSHA: 'Arusha',
+          DODOMA: 'Dodoma',
+        };
+        const campus = map[upper] || map[text.trim()] || (['1', '2', '3'].includes(text.trim()) ? map[text.trim()] : null);
+        if (!campus) {
+          await reply(
+            from,
+            langOf(session) === 'en'
+              ? 'Reply *1* (Dar), *2* (Arusha) or *3* (Dodoma).'
+              : 'Jibu *1* (Dar), *2* (Arusha) au *3* (Dodoma).'
+          );
+          return;
+        }
+        session.data.campus = campus;
+        session.step = 'idle';
+        const d = session.data;
+        const enrollmentNumber =
+          'EC-' +
+          new Date().toISOString().slice(0, 10).replace(/-/g, '') +
+          '-' +
+          Math.random().toString(36).slice(2, 6).toUpperCase();
+        try {
+          const enrollment = await prisma.courseEnrollment.create({
+            data: {
+              enrollmentNumber,
+              courseId: d.courseId,
+              customerName: d.customerName,
+              customerPhone: from.startsWith('255') ? from : '255' + from.replace(/^0/, ''),
+              campus: d.campus,
+              price: d.coursePrice,
+              status: 'PENDING',
+              paymentStatus: 'PENDING',
+            },
+          });
+          const appUrl = (process.env.APP_URL || 'https://www.emish.store').replace(/\/$/, '');
+          const payUrl = `${appUrl}/pay.html?booking=${encodeURIComponent(enrollment.enrollmentNumber)}&amount=${enrollment.price}&type=course`;
+          await reply(
+            from,
+            (langOf(session) === 'en'
+              ? `✅ Enrollment *${enrollment.enrollmentNumber}*\n${d.courseName}\nCampus: ${d.campus}\nAmount: TZS ${Number(d.coursePrice).toLocaleString()}\n\nPay (Pesapal · Till · Bank):\n`
+              : `✅ Usajili *${enrollment.enrollmentNumber}*\n${d.courseName}\nChuo: ${d.campus}\nKiasi: TZS ${Number(d.coursePrice).toLocaleString()}\n\nLipa (Pesapal · Till · Benki):\n`) +
+              `${payUrl}\n\nPAY ${enrollment.enrollmentNumber}`
+          );
+        } catch (e: any) {
+          console.error('WA course enroll failed', e);
+          await reply(
+            from,
+            langOf(session) === 'en'
+              ? 'Enrollment failed. Type *6* to try again or call 0672 283 434.'
+              : 'Usajili umeshindikana. Andika *6* jaribu tena au piga 0672 283 434.'
+          );
+        }
+        return;
+      }
+
+
       if (session.step === 'svc_cats') {
         const cats =
           session.data.categories ||
@@ -682,7 +788,7 @@ router.post('/webhook', async (req, res) => {
     }
 
     
-    // 6 — Beauty College courses
+    // 6 — Beauty College courses (list → pick → enroll → pay)
     if (upper === '6' || upper === 'COURSES' || upper === 'COURSE' || upper === 'KOZI' || upper === 'COLLEGE') {
       const courses = await prisma.course.findMany({
         where: { isActive: true },
@@ -697,14 +803,26 @@ router.post('/webhook', async (req, res) => {
         );
         return;
       }
+      session.step = 'course_list';
+      session.data = {
+        ...session.data,
+        lastCourseList: courses.map((c) => ({
+          id: c.id,
+          slug: c.slug,
+          nameEn: c.nameEn,
+          nameSw: c.nameSw,
+          price: c.price,
+          durationMonths: c.durationMonths,
+        })),
+      };
       const lines = courses.map(
         (c, i) =>
-          `*${i + 1}.* *${c.nameEn}*\n  TZS ${c.price.toLocaleString()} · Miezi ${c.durationMonths}\n  ${c.nameSw}`
+          `*${i + 1}.* *${c.nameEn}*\n  TZS ${c.price.toLocaleString()} · Miezi ${c.durationMonths}\n  ${c.nameSw || ''}`
       );
       const foot =
         langOf(session) === 'en'
-          ? `\n\nCampuses: Sinza Mori (Dar) · Arusha · Dodoma\nEnroll: https://www.emish.store/courses.html\nWhatsApp 0672 283 434`
-          : `\n\nVyuo: Sinza Mori (Dar) · Arusha · Dodoma\nJiandikishe: https://www.emish.store/courses.html\nWhatsApp 0672 283 434`;
+          ? `\n\nReply with a number (e.g. *1*) to enroll.\nCampuses: Sinza Mori · Arusha · Dodoma`
+          : `\n\nJibu namba (mfano *1*) ujiandikishe.\nVyuo: Sinza Mori · Arusha · Dodoma`;
       await reply(
         from,
         (langOf(session) === 'en' ? '*Emish Beauty College — Courses*\n\n' : '*Emish Beauty College — Kozi*\n\n') +
@@ -1001,6 +1119,19 @@ router.post('/webhook', async (req, res) => {
     // PAY ref
     if (upper.startsWith('PAY ')) {
       const ref = text.split(/\s+/)[1]?.toUpperCase();
+      if (ref.toUpperCase().startsWith('EC-')) {
+        const enr = await prisma.courseEnrollment.findUnique({ where: { enrollmentNumber: ref } });
+        if (enr) {
+          const appUrl = (process.env.APP_URL || 'https://www.emish.store').replace(/\/$/, '');
+          await reply(
+            from,
+            `Pay course ${ref}:
+${appUrl}/pay.html?booking=${encodeURIComponent(ref)}&amount=${enr.price}&type=course`
+          );
+          return;
+        }
+      }
+
       const appUrl = (process.env.APP_URL || 'https://emishbeautyspa.co.tz').replace(/\/$/, '');
       if (ref?.startsWith('EB-')) {
         const b = await prisma.booking.findUnique({ where: { bookingNumber: ref } });

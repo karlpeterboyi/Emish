@@ -47,9 +47,14 @@ router.post('/initiate', async (req, res, next) => {
       currency: 'TZS',
       amount: order.total,
       description: `Emish Beauty Spa Order ${order.orderNumber}`.slice(0, 100),
-      callback_url:
-        process.env.PESAPAL_CALLBACK_URL ||
-        `${process.env.APP_URL || 'http://localhost:3000'}/payment-callback.html`,
+      callback_url: (() => {
+        const appUrl = (process.env.APP_URL || 'http://localhost:3000').replace(/\/$/, '');
+        const base =
+          process.env.PESAPAL_CALLBACK_URL ||
+          `${appUrl}/payment-callback.html`;
+        const sep = base.includes('?') ? '&' : '?';
+        return `${base}${sep}order=${encodeURIComponent(order.orderNumber)}`;
+      })(),
       notification_id: notificationId,
       billing_address: {
         email_address: order.customerEmail || undefined,
@@ -136,6 +141,36 @@ async function markBookingPaid(bookingId: string) {
   return booking;
 }
 
+
+async function markCoursePaid(enrollmentId: string) {
+  const row = await prisma.courseEnrollment.update({
+    where: { id: enrollmentId },
+    data: {
+      paymentStatus: 'COMPLETED',
+      status: 'CONFIRMED',
+    },
+    include: { course: true },
+  });
+  console.log('[PAY] course enrollment paid', row.enrollmentNumber, row.course?.nameEn);
+  try {
+    const { sendWhatsApp, isWhatsAppConfigured } = await import('../services/whatsapp.js');
+    if (isWhatsAppConfigured()) {
+      await sendWhatsApp(
+        row.customerPhone,
+        `✅ Malipo yamethibitishwa / Payment confirmed\n` +
+          `*${row.enrollmentNumber}*\n` +
+          `${row.course?.nameEn || 'Course'}\n` +
+          `Campus: ${row.campus}\n` +
+          `Amount: TZS ${row.price.toLocaleString()}\n\n` +
+          `Emish Beauty College · 0672 283 434`
+      );
+    }
+  } catch (e) {
+    console.warn('[PAY] course WA notify failed', e);
+  }
+  return row;
+}
+
 async function markOrderPaid(orderId: string, orderNumber: string, phone: string) {
   const order = await prisma.order.update({
     where: { id: orderId },
@@ -157,7 +192,7 @@ async function markOrderPaid(orderId: string, orderNumber: string, phone: string
   return order;
 }
 
-// POST /api/payments/ipn — Pesapal webhook (must be public HTTPS in production)
+// POST /api/payments/ipn — Pesapal webhook (orders AND bookings)
 router.post('/ipn', async (req, res) => {
   try {
     const trackingId =
@@ -167,33 +202,89 @@ router.post('/ipn', async (req, res) => {
       req.query?.orderTrackingId;
 
     if (!trackingId) {
+      console.warn('[IPN] missing OrderTrackingId', req.body, req.query);
       return res.status(400).json({ error: 'Missing OrderTrackingId' });
     }
 
     const status = await pesapal.getTransactionStatus(String(trackingId));
     const desc = (status.payment_status_description || '').toUpperCase();
+    const paid = desc === 'COMPLETED' || desc === 'PAID' || status.status_code === 1;
+    const failed = desc === 'FAILED' || desc === 'INVALID';
+    const ref = String(status.merchant_reference || req.body?.OrderMerchantReference || req.query?.OrderMerchantReference || '').trim();
 
-    const order = await prisma.order.findFirst({
+    console.log('[IPN]', { trackingId, desc, paid, ref, status_code: status.status_code });
+
+    
+    // —— Course enrollments (EC-...) ——
+    if (ref && ref.toUpperCase().startsWith('EC-')) {
+      const enrollment = await prisma.courseEnrollment.findFirst({
+        where: {
+          OR: [
+            { enrollmentNumber: ref },
+            { enrollmentNumber: ref.toUpperCase() },
+            ...(trackingId ? [{ pesapalTrackingId: String(trackingId) }] : []),
+          ],
+        },
+      });
+      if (enrollment && (desc.includes('COMPLETED') || desc.includes('PAID') || status.payment_status_code === 1 || status.status_code === 1)) {
+        await markCoursePaid(enrollment.id);
+        console.log('[IPN] course marked paid', enrollment.enrollmentNumber);
+        return res.json({ success: true, type: 'course' });
+      }
+    }
+
+// —— Bookings (merchant ref EB-...) ——
+    const booking = await prisma.booking.findFirst({
       where: {
         OR: [
           { pesapalTrackingId: String(trackingId) },
-          { orderNumber: status.merchant_reference || undefined },
+          ...(ref ? [{ bookingNumber: ref }] : []),
+          ...(ref.toUpperCase().startsWith('EB-') ? [{ bookingNumber: ref.toUpperCase() }] : []),
         ],
       },
     });
 
-    if (order && (desc === 'COMPLETED' || desc === 'PAID' || status.status_code === 1)) {
+    if (booking) {
+      if (paid && booking.paymentStatus !== 'COMPLETED') {
+        await markBookingPaid(booking.id);
+        console.log('[IPN] booking marked paid', booking.bookingNumber);
+      } else if (failed && booking.paymentStatus === 'PENDING') {
+        await prisma.booking.update({
+          where: { id: booking.id },
+          data: { paymentStatus: 'FAILED' },
+        });
+      }
+      return res.json({
+        orderNotificationType: 'IPNCHANGE',
+        orderTrackingId: trackingId,
+        status: 200,
+      });
+    }
+
+    // —— Product orders ——
+    const order = await prisma.order.findFirst({
+      where: {
+        OR: [
+          { pesapalTrackingId: String(trackingId) },
+          ...(ref ? [{ orderNumber: ref }] : []),
+        ],
+      },
+    });
+
+    if (order && paid) {
       if (order.paymentStatus !== 'COMPLETED') {
         await markOrderPaid(order.id, order.orderNumber, order.customerPhone);
+        console.log('[IPN] order marked paid', order.orderNumber);
       }
-    } else if (order && (desc === 'FAILED' || desc === 'INVALID')) {
+    } else if (order && failed) {
       await prisma.order.update({
         where: { id: order.id },
         data: { paymentStatus: 'FAILED' },
       });
+    } else if (!order) {
+      console.warn('[IPN] no order/booking for', trackingId, ref);
     }
 
-    // Pesapal expects 200
     res.json({
       orderNotificationType: 'IPNCHANGE',
       orderTrackingId: trackingId,
@@ -201,7 +292,7 @@ router.post('/ipn', async (req, res) => {
     });
   } catch (err: any) {
     console.error('[IPN]', err?.message || err);
-    res.status(200).json({ status: 200 }); // still 200 so Pesapal does not retry forever aggressively
+    res.status(200).json({ status: 200 });
   }
 });
 
@@ -326,9 +417,13 @@ router.post('/initiate-booking', async (req, res, next) => {
       currency: 'TZS',
       amount: booking.price,
       description: `Emish booking ${booking.bookingNumber} - ${booking.service?.nameEn || 'Service'}`.slice(0, 100),
-      callback_url:
-        process.env.PESAPAL_CALLBACK_URL ||
-        `${appUrl}/payment-callback.html?booking=${encodeURIComponent(booking.bookingNumber)}`,
+      callback_url: (() => {
+        const base =
+          process.env.PESAPAL_CALLBACK_URL ||
+          `${appUrl}/payment-callback.html`;
+        const sep = base.includes('?') ? '&' : '?';
+        return `${base}${sep}booking=${encodeURIComponent(booking.bookingNumber)}`;
+      })(),
       notification_id: notificationId,
       billing_address: {
         email_address: booking.customerEmail || undefined,
@@ -342,6 +437,14 @@ router.post('/initiate-booking', async (req, res, next) => {
         last_name: nameParts.slice(1).join(' ') || nameParts[0] || 'Customer',
         line_1: 'Emish Beauty Spa',
         city: 'Dar es Salaam',
+      },
+    });
+
+    await prisma.booking.update({
+      where: { id: booking.id },
+      data: {
+        pesapalTrackingId: result.order_tracking_id,
+        pesapalMerchantRef: result.merchant_reference || booking.bookingNumber,
       },
     });
 
@@ -361,20 +464,42 @@ router.post('/initiate-booking', async (req, res, next) => {
 // GET payment status for booking
 router.get('/booking-status/:bookingNumber', async (req, res, next) => {
   try {
-    const booking = await prisma.booking.findUnique({
+    let booking = await prisma.booking.findUnique({
       where: { bookingNumber: req.params.bookingNumber },
       include: { service: true },
     });
     if (!booking) throw new AppError('Booking not found', 404);
+
+    // Refresh from Pesapal if still pending (callback may arrive before IPN)
+    if (
+      booking.paymentStatus === 'PENDING' &&
+      pesapal.isPesapalConfigured() &&
+      booking.pesapalTrackingId
+    ) {
+      try {
+        const st = await pesapal.getTransactionStatus(booking.pesapalTrackingId);
+        const desc = (st.payment_status_description || '').toUpperCase();
+        if (desc === 'COMPLETED' || desc === 'PAID' || st.status_code === 1) {
+          await markBookingPaid(booking.id);
+          booking = await prisma.booking.findUnique({
+            where: { id: booking.id },
+            include: { service: true },
+          }) as typeof booking;
+        }
+      } catch (e: any) {
+        console.warn('[booking-status] pesapal refresh', e?.message || e);
+      }
+    }
+
     res.json({
       success: true,
       data: {
-        bookingNumber: booking.bookingNumber,
-        paymentStatus: booking.paymentStatus,
-        status: booking.status,
-        price: booking.price,
-        scheduledAt: booking.scheduledAt,
-        service: booking.service?.nameEn,
+        bookingNumber: booking!.bookingNumber,
+        paymentStatus: booking!.paymentStatus,
+        status: booking!.status,
+        price: booking!.price,
+        scheduledAt: booking!.scheduledAt,
+        service: booking!.service?.nameEn,
       },
     });
   } catch (err) {
@@ -382,43 +507,233 @@ router.get('/booking-status/:bookingNumber', async (req, res, next) => {
   }
 });
 
-// GET /payment/callback or /api/payments/callback
-// Route called by Pesapal redirect after customer completes or cancels payment
-router.get('/callback', async (req, res) => {
-  const { OrderTrackingId, OrderMerchantReference } = req.query;
 
-  console.log(`[Pesapal Callback] Tracking ID: ${OrderTrackingId}, Merchant Ref: ${OrderMerchantReference}`);
+// POST /api/payments/confirm — client callback helper (order or booking)
+router.post('/confirm', async (req, res, next) => {
+  try {
+    const body = z
+      .object({
+        orderTrackingId: z.string().optional(),
+        merchantReference: z.string().optional(),
+        bookingNumber: z.string().optional(),
+        orderNumber: z.string().optional(),
+      })
+      .parse(req.body);
 
-  // Send a friendly success HTML page back to the mobile browser
-  res.send(`
-    <!DOCTYPE html>
-    <html lang="en">
-    <head>
-      <meta charset="UTF-8">
-      <meta name="viewport" content="width=device-width, initial-scale=1.0">
-      <title>Payment Successful - Emish Beauty Spa</title>
-      <style>
-        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; text-align: center; padding: 40px 20px; background-color: #f9fafb; margin: 0; }
-        .card { background: white; padding: 32px 24px; border-radius: 16px; box-shadow: 0 4px 12px rgba(0,0,0,0.08); max-width: 380px; margin: 40px auto; }
-        .icon-circle { width: 64px; height: 64px; background: #e6f4ea; color: #1e8e3e; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 32px; margin: 0 auto 16px auto; font-weight: bold; }
-        h2 { color: #111827; margin: 0 0 8px 0; font-size: 22px; }
-        p { color: #4b5563; font-size: 14px; line-height: 1.5; margin: 8px 0; }
-        .ref-box { background: #f3f4f6; border-radius: 8px; padding: 10px; font-weight: 600; color: #1f2937; margin: 16px 0; font-size: 13px; word-break: break-all; }
-        .btn { display: block; width: 100%; box-sizing: border-box; margin-top: 24px; padding: 14px 20px; background: #25D366; color: white; text-decoration: none; border-radius: 10px; font-weight: 600; font-size: 15px; }
-      </style>
-    </head>
-    <body>
-      <div class="card">
-        <div class="icon-circle">✓</div>
-        <h2>Payment Processed!</h2>
-        <p>Thank you for your payment to <strong>Emish Beauty Spa</strong>.</p>
-        <div class="ref-box">Order Ref: ${OrderMerchantReference || 'N/A'}</div>
-        <p>Your order status is being updated automatically on WhatsApp.</p>
-        <a href="https://wa.me/255791868956" class="btn">Return to WhatsApp Chat</a>
-      </div>
-    </body>
-    </html>
-  `);
+    const trackingId = body.orderTrackingId;
+    const ref = (body.merchantReference || body.bookingNumber || body.orderNumber || '').trim();
+
+    if (trackingId && pesapal.isPesapalConfigured()) {
+      const st = await pesapal.getTransactionStatus(trackingId);
+      const desc = (st.payment_status_description || '').toUpperCase();
+      const paid = desc === 'COMPLETED' || desc === 'PAID' || st.status_code === 1;
+      const mref = String(st.merchant_reference || ref || '');
+
+      if (paid) {
+        if (mref.toUpperCase().startsWith('EC-') || (ref && ref.toUpperCase().startsWith('EC-'))) {
+          const en = await prisma.courseEnrollment.findFirst({
+            where: {
+              OR: [
+                { enrollmentNumber: mref || ref },
+                { pesapalTrackingId: trackingId },
+              ],
+            },
+          });
+          if (en && en.paymentStatus !== 'COMPLETED') await markCoursePaid(en.id);
+          const enrollment = await prisma.courseEnrollment.findFirst({
+            where: { OR: [{ enrollmentNumber: mref || ref }, { pesapalTrackingId: trackingId }] },
+          });
+          return res.json({
+            success: true,
+            type: 'course',
+            data: {
+              ref: enrollment?.enrollmentNumber,
+              paymentStatus: enrollment?.paymentStatus,
+              status: enrollment?.status,
+            },
+          });
+        }
+
+        if (mref.toUpperCase().startsWith('EB-') || (ref && ref.toUpperCase().startsWith('EB-'))) {
+          const b = await prisma.booking.findFirst({
+            where: {
+              OR: [
+                { bookingNumber: mref || ref },
+                { pesapalTrackingId: trackingId },
+              ],
+            },
+          });
+          if (b && b.paymentStatus !== 'COMPLETED') await markBookingPaid(b.id);
+          const booking = await prisma.booking.findFirst({
+            where: { OR: [{ bookingNumber: mref || ref }, { pesapalTrackingId: trackingId }] },
+          });
+          return res.json({
+            success: true,
+            type: 'booking',
+            data: {
+              ref: booking?.bookingNumber,
+              paymentStatus: booking?.paymentStatus,
+              status: booking?.status,
+            },
+          });
+        }
+
+        const o = await prisma.order.findFirst({
+          where: {
+            OR: [{ orderNumber: mref || ref }, { pesapalTrackingId: trackingId }],
+          },
+        });
+        if (o && o.paymentStatus !== 'COMPLETED') {
+          await markOrderPaid(o.id, o.orderNumber, o.customerPhone);
+        }
+        const order = await prisma.order.findFirst({
+          where: { OR: [{ orderNumber: mref || ref }, { pesapalTrackingId: trackingId }] },
+        });
+        return res.json({
+          success: true,
+          type: 'order',
+          data: {
+            ref: order?.orderNumber,
+            paymentStatus: order?.paymentStatus,
+            status: order?.status,
+          },
+        });
+      }
+    }
+
+    // Fallback: status by ref only
+    if (ref.toUpperCase().startsWith('EC-')) {
+      const en = await prisma.courseEnrollment.findUnique({ where: { enrollmentNumber: ref.toUpperCase() } });
+      return res.json({
+        success: true,
+        type: 'course',
+        data: { ref: en?.enrollmentNumber, paymentStatus: en?.paymentStatus, status: en?.status },
+      });
+    }
+    if (ref.toUpperCase().startsWith('EB-')) {
+      const b = await prisma.booking.findUnique({ where: { bookingNumber: ref.toUpperCase() } });
+      return res.json({
+        success: true,
+        type: 'booking',
+        data: { ref: b?.bookingNumber, paymentStatus: b?.paymentStatus, status: b?.status },
+      });
+    }
+    if (ref) {
+      const o = await prisma.order.findUnique({ where: { orderNumber: ref } });
+      return res.json({
+        success: true,
+        type: 'order',
+        data: { ref: o?.orderNumber, paymentStatus: o?.paymentStatus, status: o?.status },
+      });
+    }
+
+    throw new AppError('Could not confirm payment', 400);
+  } catch (err) {
+    next(err);
+  }
+});
+
+
+
+// POST /api/payments/initiate-course — Pesapal for college enrollment (EC-...)
+router.post('/initiate-course', async (req, res, next) => {
+  try {
+    const { enrollmentNumber } = z.object({ enrollmentNumber: z.string() }).parse(req.body);
+    const row = await prisma.courseEnrollment.findUnique({
+      where: { enrollmentNumber },
+      include: { course: true },
+    });
+    if (!row) throw new AppError('Enrollment not found', 404);
+    if (row.paymentStatus === 'COMPLETED') throw new AppError('Already paid', 400);
+
+    const appUrl = (process.env.APP_URL || 'http://localhost:3000').replace(/\/$/, '');
+
+    if (!pesapal.isPesapalConfigured()) {
+      return res.json({
+        success: true,
+        demo: true,
+        message: 'Pesapal sandbox (keys not set)',
+        data: {
+          order_tracking_id: 'DEMO-' + row.enrollmentNumber,
+          redirect_url: `${appUrl}/pay.html?booking=${encodeURIComponent(row.enrollmentNumber)}&amount=${row.price}&type=course`,
+          merchant_reference: row.enrollmentNumber,
+          amount: row.price,
+        },
+      });
+    }
+
+    const notificationId = process.env.PESAPAL_IPN_ID || '';
+    if (!notificationId) throw new AppError('PESAPAL_IPN_ID missing', 400);
+
+    const nameParts = row.customerName.trim().split(/\s+/);
+    const result = await pesapal.submitOrder({
+      id: row.enrollmentNumber,
+      currency: 'TZS',
+      amount: row.price,
+      description: `Emish College ${row.enrollmentNumber} - ${row.course?.nameEn || 'Course'}`.slice(0, 100),
+      callback_url: (() => {
+        const base = process.env.PESAPAL_CALLBACK_URL || `${appUrl}/payment-callback.html`;
+        const sep = base.includes('?') ? '&' : '?';
+        return `${base}${sep}course=${encodeURIComponent(row.enrollmentNumber)}`;
+      })(),
+      notification_id: notificationId,
+      billing_address: {
+        phone_number: row.customerPhone.startsWith('+')
+          ? row.customerPhone
+          : row.customerPhone.startsWith('255')
+            ? `+${row.customerPhone}`
+            : `+255${row.customerPhone.replace(/^0/, '')}`,
+        email_address: row.customerEmail || undefined,
+        country_code: 'TZ',
+        first_name: nameParts[0] || 'Student',
+        last_name: nameParts.slice(1).join(' ') || nameParts[0] || 'Student',
+        line_1: row.campus || 'Emish Beauty College',
+        city: 'Dar es Salaam',
+      },
+    });
+
+    await prisma.courseEnrollment.update({
+      where: { id: row.id },
+      data: {
+        pesapalTrackingId: result.order_tracking_id,
+        pesapalMerchantRef: result.merchant_reference || row.enrollmentNumber,
+      },
+    });
+
+    res.json({
+      success: true,
+      data: {
+        order_tracking_id: result.order_tracking_id,
+        redirect_url: result.redirect_url,
+        merchant_reference: result.merchant_reference,
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.get('/course-status/:enrollmentNumber', async (req, res, next) => {
+  try {
+    const row = await prisma.courseEnrollment.findUnique({
+      where: { enrollmentNumber: req.params.enrollmentNumber },
+      include: { course: true },
+    });
+    if (!row) throw new AppError('Enrollment not found', 404);
+    res.json({
+      success: true,
+      data: {
+        enrollmentNumber: row.enrollmentNumber,
+        paymentStatus: row.paymentStatus,
+        status: row.status,
+        price: row.price,
+        campus: row.campus,
+        courseName: row.course?.nameEn,
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
 });
 
 
