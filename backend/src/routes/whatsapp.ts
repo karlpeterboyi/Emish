@@ -1,17 +1,13 @@
 /**
  * WhatsApp ordering / booking bot (Meta Cloud API)
+ * Bilingual: Kiswahili + English (Chagua lugha)
  *
- * Webhook verify: GET  /api/whatsapp/webhook?hub.mode=subscribe&hub.verify_token=...&hub.challenge=...
- * Incoming:       POST /api/whatsapp/webhook
- *
- * User flows (text):
- *   HI / MENU / START  → main menu
- *   1 / SHOP           → product list
- *   2 / BOOK           → service list
- *   ORDER <slug>       → start product order (asks phone/address)
- *   BOOK <slug>        → start booking (asks date)
- *   PAY <ref>          → payment link for order/booking
- *   STATUS <ref>       → status check
+ * User flows:
+ *   HI / MENU → language pick (if needed) then main menu
+ *   1 / 2 on language screen → Kiswahili / English
+ *   LANG / LUGHA → change language anytime
+ *   1 SHOP · 2 BOOK · 3 STATUS · 4 HUMAN
+ *   ORDER / BOOK / PAY / STATUS commands
  */
 import { Router } from 'express';
 import { PrismaClient } from '@prisma/client';
@@ -19,6 +15,8 @@ import { sendWhatsApp, isWhatsAppConfigured } from '../services/whatsapp.js';
 
 const router = Router();
 const prisma = new PrismaClient();
+
+type Lang = 'sw' | 'en';
 
 // Simple in-memory session (use Redis in production multi-instance)
 const sessions = new Map<string, { step: string; data: Record<string, any> }>();
@@ -28,22 +26,133 @@ function getSession(phone: string) {
   return sessions.get(phone)!;
 }
 
+function langOf(session: { data: Record<string, any> }): Lang {
+  return session.data.lang === 'en' ? 'en' : 'sw';
+}
+
 async function reply(to: string, text: string) {
   await sendWhatsApp(to, text);
 }
 
-const MENU =
-  `*Emish Beauty Spa* ✨\n` +
-  `Karibu! Choose:\n\n` +
-  `*1* — Shop products\n` +
-  `*2* — Book a service\n` +
-  `*3* — My order / booking status\n` +
-  `*4* — Talk to us (human)\n\n` +
-  `Or type:\n` +
-  `ORDER <product-slug>\n` +
-  `BOOK <service-slug>\n` +
-  `PAY <order-or-booking-ref>\n\n` +
-  `Dar · Arusha · Dodoma\n0672 283 434`;
+const LANG_PICK =
+  `*Emish Beauty Spa* ✨\n\n` +
+  `*Chagua lugha / Choose language*\n\n` +
+  `*1* — Kiswahili\n` +
+  `*2* — English\n\n` +
+  `Jibu *1* au *2* / Reply *1* or *2*`;
+
+function menuText(lang: Lang): string {
+  if (lang === 'en') {
+    return (
+      `*Emish Beauty Spa* ✨\n` +
+      `Welcome! Choose:\n\n` +
+      `*1* — Shop products\n` +
+      `*2* — Book a service\n` +
+      `*3* — Order / booking status\n` +
+      `*4* — Talk to us (human)\n` +
+      `*5* — Change language (Chagua lugha)\n\n` +
+      `Or type:\n` +
+      `ORDER <product>\n` +
+      `BOOK <service>\n` +
+      `PAY <reference>\n` +
+      `STATUS <reference>\n\n` +
+      `Dar · Arusha · Dodoma\n0672 283 434`
+    );
+  }
+  return (
+    `*Emish Beauty Spa* ✨\n` +
+    `Karibu! Chagua:\n\n` +
+    `*1* — Nunua bidhaa\n` +
+    `*2* — Weka nafasi ya huduma\n` +
+    `*3* — Hali ya oda / booking\n` +
+    `*4* — Ongea na mhudumu\n` +
+    `*5* — Badilisha lugha\n\n` +
+    `Au andika:\n` +
+    `ORDER <bidhaa>\n` +
+    `BOOK <huduma>\n` +
+    `PAY <namba>\n` +
+    `STATUS <namba>\n\n` +
+    `Dar · Arusha · Dodoma\n0672 283 434`
+  );
+}
+
+/** Short UI strings by language */
+const T = {
+  sw: {
+    qty: 'Unataka vipande vingapi? (1–20)',
+    qty_bad: 'Tuma idadi kati ya 1 na 20.',
+    name: 'Jina lako kamili?',
+    address: 'Anwani ya uwasilishaji (mtaa, eneo, mji)?',
+    order_fail: 'Imeshindikana kuunda oda. Andika *1* jaribu tena.',
+    book_date: 'Tuma tarehe unayotaka: YYYY-MM-DD\nMfano: 2026-12-05',
+    book_date_bad: 'Tumia muundo YYYY-MM-DD (mfano: 2026-12-05)',
+    no_slots: 'Hakuna nafasi siku hiyo. Tuma tarehe nyingine YYYY-MM-DD',
+    slots: (date: string, lines: string) =>
+      `Nafasi zinazopatikana ${date}:\n${lines}\n\nJibu saa mfano: 10:00`,
+    time_bad: 'Saa si sahihi. Tumia HH:MM mfano 14:30',
+    book_name: 'Jina lako kamili kwa booking?',
+    book_fail: 'Booking imeshindikana (nafasi inaweza kuwa imejaa). Andika *2* jaribu tena.',
+    cat_pick: 'Tuma namba ya kategoria kutoka orodha, au *2* tena.',
+    no_svc_cat: (name: string) => `Hakuna huduma katika *${name}* bado. Andika *2* kwa kategoria nyingine.`,
+    svc_not_found: 'Huduma haijapatikana. Andika *2* chagua tena.',
+    book_confirm_date: (name: string, price: string, mins: number) =>
+      `*${name}* — TZS ${price} (${mins} dak)\n\nTuma tarehe: YYYY-MM-DD\nMfano: 2026-12-05`,
+    list_hint: (slug: string) =>
+      `\n\nJibu:\n• BOOK 1\n• BOOK ${slug}\n• *2* kategoria`,
+    more_hint: '\n\nBOOK <namba> · *MORE* · *2* kategoria',
+    human:
+      'Mhudumu atawasiliana nawe hivi karibuni.\nAu piga / WhatsApp: *0672 283 434*\n\nAsante — Emish Beauty Spa',
+    status_hint: 'Tuma: STATUS <namba ya oda au booking>\nMfano: STATUS EB-20261201-XXXX',
+    lang_set_sw: 'Lugha: *Kiswahili* ✓\n\n',
+    lang_set_en: 'Language: *English* ✓\n\n',
+    need_lang: LANG_PICK,
+    products_title: '*Bidhaa*\n\n',
+    products_footer: '\n\nAndika: ORDER <namba> au ORDER <slug>',
+    cats_title: '*Weka nafasi — chagua kategoria*\n\n',
+    cats_footer: '\n\nJibu namba (mfano *1*) au:\nCAT massage\n\nKisha chagua huduma.',
+    pay_line: 'Lipa (Pesapal · Till · Benki):\n',
+    or_pay: 'Au: PAY ',
+  },
+  en: {
+    qty: 'How many units? (1–20)',
+    qty_bad: 'Please send a quantity between 1 and 20.',
+    name: 'Your full name?',
+    address: 'Delivery address (street, area, city)?',
+    order_fail: 'Could not create order. Type *1* to try again.',
+    book_date: 'Send preferred date as YYYY-MM-DD\nExample: 2026-12-05',
+    book_date_bad: 'Use date format YYYY-MM-DD (example: 2026-12-05)',
+    no_slots: 'No slots that day. Send another date YYYY-MM-DD',
+    slots: (date: string, lines: string) =>
+      `Available times on ${date}:\n${lines}\n\nReply with time e.g. 10:00`,
+    time_bad: 'Invalid time. Use HH:MM e.g. 14:30',
+    book_name: 'Your full name for the booking?',
+    book_fail: 'Booking failed (slot may be taken). Type *2* to try again.',
+    cat_pick: 'Send a category number from the list, or type *2* again.',
+    no_svc_cat: (name: string) => `No services in *${name}* yet. Type *2* for other categories.`,
+    svc_not_found: 'Service not found. Type *2* to browse again.',
+    book_confirm_date: (name: string, price: string, mins: number) =>
+      `*${name}* — TZS ${price} (${mins} min)\n\nSend preferred date as YYYY-MM-DD\nExample: 2026-12-05`,
+    list_hint: (slug: string) =>
+      `\n\nReply:\n• BOOK 1\n• BOOK ${slug}\n• *2* categories`,
+    more_hint: '\n\nBOOK <number> · *MORE* · *2* categories',
+    human:
+      'A team member will reach you shortly.\nOr call / WhatsApp: *0672 283 434*\n\nThank you — Emish Beauty Spa',
+    status_hint: 'Send: STATUS <order-or-booking-number>\nExample: STATUS EB-20261201-XXXX',
+    lang_set_sw: 'Lugha: *Kiswahili* ✓\n\n',
+    lang_set_en: 'Language: *English* ✓\n\n',
+    need_lang: LANG_PICK,
+    products_title: '*Products*\n\n',
+    products_footer: '\n\nType: ORDER <number> or ORDER <slug>',
+    cats_title: '*Book a service — choose category*\n\n',
+    cats_footer: '\n\nReply with a number (e.g. *1*) or:\nCAT massage\n\nThen pick a service.',
+    pay_line: 'Pay (Pesapal · Till · Bank):\n',
+    or_pay: 'Or: PAY ',
+  },
+} as const;
+
+function tr(lang: Lang) {
+  return T[lang];
+}
 
 // Meta webhook verification
 router.get('/webhook', (req, res) => {
@@ -82,29 +191,65 @@ router.post('/webhook', async (req, res) => {
     const upper = text.toUpperCase();
     const session = getSession(from);
 
-    if (['HI', 'HELLO', 'HABARI', 'MENU', 'START', 'HELP', '0'].includes(upper)) {
-      session.step = 'idle';
-      await reply(from, MENU);
+    // Language change anytime
+    if (['LANG', 'LANGUAGE', 'LUGHA', 'CHAGUA LUGHA', '5'].includes(upper) || upper === 'CHANGE LANGUAGE') {
+      session.step = 'choose_lang';
+      await reply(from, LANG_PICK);
       return;
     }
+
+    // First contact / menu: ask language if not set
+    if (['HI', 'HELLO', 'HABARI', 'HABARI YAKO', 'MENU', 'START', 'HELP', '0', 'KARIBU'].includes(upper)) {
+      if (!session.data.lang) {
+        session.step = 'choose_lang';
+        await reply(from, LANG_PICK);
+        return;
+      }
+      session.step = 'idle';
+      await reply(from, menuText(langOf(session)));
+      return;
+    }
+
+    // Language selection step
+    if (session.step === 'choose_lang') {
+      if (text.trim() === '1' || upper === 'SW' || upper === 'KISWAHILI' || upper === 'SWAHILI') {
+        session.data.lang = 'sw';
+        session.step = 'idle';
+        await reply(from, tr('sw').lang_set_sw + menuText('sw'));
+        return;
+      }
+      if (text.trim() === '2' || upper === 'EN' || upper === 'ENGLISH') {
+        session.data.lang = 'en';
+        session.step = 'idle';
+        await reply(from, tr('en').lang_set_en + menuText('en'));
+        return;
+      }
+      await reply(from, LANG_PICK);
+      return;
+    }
+
+    // Default language for Tanzania if somehow unset mid-flow
+    if (!session.data.lang) session.data.lang = 'sw';
+    const L = tr(langOf(session));
+
 
     // Active conversation steps take priority over menu numbers (so "2" = qty, not Services)
     if (session.step && session.step !== 'idle') {
       if (session.step === 'order_qty') {
         const qty = parseInt(text, 10);
         if (!qty || qty < 1 || qty > 20) {
-          await reply(from, 'Please send a quantity between 1 and 20.');
+          await reply(from, L.qty_bad);
           return;
         }
         session.data.qty = qty;
         session.step = 'order_name';
-        await reply(from, 'Your full name?');
+        await reply(from, L.name);
         return;
       }
       if (session.step === 'order_name') {
         session.data.customerName = text;
         session.step = 'order_address';
-        await reply(from, 'Delivery address (street, area, city)?');
+        await reply(from, L.address);
         return;
       }
       if (session.step === 'order_address') {
@@ -154,18 +299,18 @@ router.post('/webhook', async (req, res) => {
               `Subtotal: TZS ${total.toLocaleString()}\n` +
               `Delivery: TZS ${shippingFee.toLocaleString()}\n` +
               `*Total: TZS ${order.total.toLocaleString()}*\n\n` +
-              `Pay (Pesapal · Till · Bank):\n${payUrl}\n\n` +
-              `Or reply: PAY ${order.orderNumber}`
+              `${L.pay_line}${payUrl}\n\n` +
+              `${L.or_pay}${order.orderNumber}`
           );
         } catch (e: any) {
           console.error('WA order failed', e);
-          await reply(from, 'Could not create order. Type *1* to try again.');
+          await reply(from, L.order_fail);
         }
         return;
       }
       if (session.step === 'book_date') {
         if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) {
-          await reply(from, 'Use date format YYYY-MM-DD (example: 2026-10-30)');
+          await reply(from, L.book_date_bad);
           return;
         }
         session.data.date = text;
@@ -180,12 +325,12 @@ router.post('/webhook', async (req, res) => {
             slotLines = slots.slice(0, 12).map((s: any) => s.time).join(', ');
             session.data.available = slots;
           } else {
-            await reply(from, 'No slots that day. Send another date YYYY-MM-DD');
+            await reply(from, L.no_slots);
             return;
           }
         }
         session.step = 'book_time';
-        await reply(from, `Available times on ${text}:\n${slotLines}\n\nReply with time e.g. 10:00`);
+        await reply(from, L.slots(text, slotLines));
         return;
       }
       if (session.step === 'book_time') {
@@ -193,12 +338,12 @@ router.post('/webhook', async (req, res) => {
         const date = session.data.date;
         const iso = new Date(`${date}T${time}:00`);
         if (isNaN(iso.getTime())) {
-          await reply(from, 'Invalid time. Use HH:MM e.g. 14:30');
+          await reply(from, L.time_bad);
           return;
         }
         session.data.scheduledAt = iso.toISOString();
         session.step = 'book_name';
-        await reply(from, 'Your full name for the booking?');
+        await reply(from, L.book_name);
         return;
       }
       if (session.step === 'book_name') {
@@ -232,12 +377,12 @@ router.post('/webhook', async (req, res) => {
               `${d.name}\n` +
               `When: ${new Date(d.scheduledAt).toLocaleString('en-TZ')}\n` +
               `Amount: TZS ${d.price.toLocaleString()}\n\n` +
-              `Pay (Pesapal · Till · Bank):\n${payUrl}\n\n` +
-              `Or: PAY ${booking.bookingNumber}`
+              `${L.pay_line}${payUrl}\n\n` +
+              `${L.or_pay}${booking.bookingNumber}`
           );
         } catch (e: any) {
           console.error('WA book failed', e);
-          await reply(from, 'Booking failed (slot may be taken). Type *2* to try again.');
+          await reply(from, L.book_fail);
         }
         return;
       }
@@ -253,7 +398,7 @@ router.post('/webhook', async (req, res) => {
           }));
         const asNum = parseInt(text, 10);
         if (!(String(asNum) === text.trim() && asNum >= 1 && asNum <= cats.length)) {
-          await reply(from, 'Send a category number from the list, or type *2* again.');
+          await reply(from, L.cat_pick);
           return;
         }
         const cat = cats[asNum - 1];
@@ -263,7 +408,7 @@ router.post('/webhook', async (req, res) => {
           orderBy: [{ sortOrder: 'asc' }, { nameEn: 'asc' }],
         });
         if (!services.length) {
-          await reply(from, `No services in *${cat.name}* yet. Type *2* for other categories.`);
+          await reply(from, L.no_svc_cat(cat.name));
           return;
         }
         session.step = 'svc_list';
@@ -330,7 +475,7 @@ router.post('/webhook', async (req, res) => {
             where: { OR: [{ id: hit.id }, { slug: hit.slug }], isActive: true },
           });
           if (!service) {
-            await reply(from, 'Service not found. Type *2* to browse again.');
+            await reply(from, L.svc_not_found);
             return;
           }
           session.step = 'book_date';
@@ -342,11 +487,7 @@ router.post('/webhook', async (req, res) => {
             price: service.price,
             duration: service.durationMinutes,
           };
-          await reply(
-            from,
-            `*${service.nameEn}* — TZS ${service.price.toLocaleString()} (${service.durationMinutes} min)\n\n` +
-              `Send preferred date as YYYY-MM-DD\nExample: 2026-11-12`
-          );
+          await reply(from, L.book_confirm_date(service.nameEn, service.price.toLocaleString(), service.durationMinutes));
           return;
         }
         // otherwise stay on list (user may type BOOK slug)
@@ -374,7 +515,7 @@ router.post('/webhook', async (req, res) => {
       );
       await reply(
         from,
-        `*Products*\n\n${lines.join('\n\n')}\n\nReply:\n• ORDER 9\n• ORDER shea-butter-hair-mask\n• ORDER Shea Butter Hair Mask`
+        L.products_title + lines.join('\n\n') + L.products_footer
       );
       return;
     }
@@ -392,7 +533,7 @@ router.post('/webhook', async (req, res) => {
       const lines = cats.map((c, i) => `*${i + 1}.* ${c.nameEn}${c.nameSw ? ` (${c.nameSw})` : ''}`);
       await reply(
         from,
-        `*Book a service — choose category*\n\n` +
+        L.cats_title +
           lines.join('\n') +
           `\n\nReply with a number (e.g. *1*) or:\nCAT massage\nCAT body-contour\n\nThen pick a service.`
       );
@@ -439,7 +580,7 @@ router.post('/webhook', async (req, res) => {
           orderBy: [{ sortOrder: 'asc' }, { nameEn: 'asc' }],
         });
         if (!services.length) {
-          await reply(from, `No services in *${catName}* yet. Type *2* for categories.`);
+          await reply(from, L.no_svc_cat(catName));
           return;
         }
         session.step = 'svc_list';
@@ -503,7 +644,7 @@ router.post('/webhook', async (req, res) => {
     if (upper === '3' || upper.startsWith('STATUS')) {
       const ref = text.split(/\s+/)[1];
       if (!ref) {
-        await reply(from, 'Send: STATUS <order-or-booking-number>\nExample: STATUS NC-20261022-SWKI');
+        await reply(from, L.status_hint);
         return;
       }
       const order = await prisma.order.findUnique({ where: { orderNumber: ref.toUpperCase() } });
@@ -526,17 +667,15 @@ router.post('/webhook', async (req, res) => {
         );
         return;
       }
-      await reply(from, 'Reference not found. Check the number and try again.');
+      await reply(from, langOf(session) === 'en' ? 'Reference not found. Check the number and try again.' : 'Namba haipo. Angalia tena ujaribu.');
       return;
     }
 
-    if (upper === '4') {
-      await reply(
-        from,
-        `A team member will assist you.\nCall/WhatsApp: 0672 283 434 or 0746 541 544\nBranches: Dar (Sinza) · Arusha · Dodoma`
-      );
+        if (upper === '4') {
+      await reply(from, L.human);
       return;
     }
+
 
     // ORDER <slug | name | list number>
     if (upper.startsWith('ORDER ')) {
@@ -583,7 +722,7 @@ router.post('/webhook', async (req, res) => {
       session.data = { productId: product.id, slug: product.slug, name: product.nameEn, price: product.price };
       await reply(
         from,
-        `*${product.nameEn}*\nTZS ${product.price.toLocaleString()}\n\nHow many units? Reply with a number (e.g. 1).`
+        `*${product.nameEn}*\nTZS ${product.price.toLocaleString()}\n\n${L.qty}`
       );
       return;
     }
@@ -591,19 +730,19 @@ router.post('/webhook', async (req, res) => {
     if (session.step === 'order_qty') {
       const qty = parseInt(text, 10);
       if (!qty || qty < 1 || qty > 20) {
-        await reply(from, 'Please send a quantity between 1 and 20.');
+        await reply(from, L.qty_bad);
         return;
       }
       session.data.qty = qty;
       session.step = 'order_name';
-      await reply(from, 'Your full name?');
+      await reply(from, L.name);
       return;
     }
 
     if (session.step === 'order_name') {
       session.data.customerName = text;
       session.step = 'order_address';
-      await reply(from, 'Delivery address (street, area, city)?');
+      await reply(from, L.address);
       return;
     }
 
@@ -653,7 +792,7 @@ router.post('/webhook', async (req, res) => {
             `${d.name} x${d.qty}\n` +
             `Total: TZS ${order.total.toLocaleString()}\n\n` +
             `Pay here:\n${payUrl}\n\n` +
-            `Or reply: PAY ${order.orderNumber}`
+            `${L.or_pay}${order.orderNumber}`
         );
       } catch (e: any) {
         console.error('WA order failed', e);
@@ -726,11 +865,7 @@ router.post('/webhook', async (req, res) => {
         price: service.price,
         duration: service.durationMinutes,
       };
-      await reply(
-        from,
-        `*${service.nameEn}* — TZS ${service.price.toLocaleString()} (${service.durationMinutes} min)\n\n` +
-          `Send preferred date as YYYY-MM-DD\nExample: 2026-11-12`
-      );
+      await reply(from, L.book_confirm_date(service.nameEn, service.price.toLocaleString(), service.durationMinutes));
       return;
     }
 
@@ -756,12 +891,12 @@ router.post('/webhook', async (req, res) => {
             .join(', ');
           session.data.available = slots;
         } else {
-          await reply(from, 'No slots that day. Send another date YYYY-MM-DD');
+          await reply(from, L.no_slots);
           return;
         }
       }
       session.step = 'book_time';
-      await reply(from, `Available times on ${text}:\n${slotLines}\n\nReply with time e.g. 10:00`);
+      await reply(from, L.slots(text, slotLines));
       return;
     }
 
@@ -770,12 +905,12 @@ router.post('/webhook', async (req, res) => {
       const date = session.data.date;
       const iso = new Date(`${date}T${time}:00`);
       if (isNaN(iso.getTime())) {
-        await reply(from, 'Invalid time. Use HH:MM e.g. 14:30');
+        await reply(from, L.time_bad);
         return;
       }
       session.data.scheduledAt = iso.toISOString();
       session.step = 'book_name';
-      await reply(from, 'Your full name for the booking?');
+      await reply(from, L.book_name);
       return;
     }
 
@@ -811,11 +946,11 @@ router.post('/webhook', async (req, res) => {
             `When: ${new Date(d.scheduledAt).toLocaleString('en-TZ')}\n` +
             `Amount: TZS ${d.price.toLocaleString()}\n\n` +
             `Pay to confirm:\n${payUrl}\n\n` +
-            `Or: PAY ${booking.bookingNumber}`
+            `${L.or_pay}${booking.bookingNumber}`
         );
       } catch (e: any) {
         console.error('WA book failed', e);
-        await reply(from, 'Booking failed (slot may be taken). Type *2* to try again.');
+        await reply(from, L.book_fail);
       }
       return;
     }
@@ -848,7 +983,7 @@ router.post('/webhook', async (req, res) => {
       return;
     }
 
-    await reply(from, `I didn't get that.\n\n${MENU}`);
+    await reply(from, (langOf(session) === 'en' ? "I didn't get that." : 'Sijaelewa.') + '\n\n' + menuText(langOf(session)));
   } catch (err) {
     console.error('[WhatsApp webhook]', err);
   }
