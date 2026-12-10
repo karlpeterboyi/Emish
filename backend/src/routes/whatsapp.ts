@@ -53,12 +53,13 @@ Welcome! Choose:
 *4* — Talk to us (human)
 *5* — Change language
 *6* — Beauty College courses
+*7* — Kidogokidogo hadi China
 
 Or type:
 ORDER <product>
 BOOK <service>
 PAY <reference>
-STATUS <reference>
+CHINA
 
 Dar · Arusha · Dodoma
 0672 283 434`
@@ -74,12 +75,13 @@ Karibu! Chagua:
 *4* — Ongea na mhudumu
 *5* — Badilisha lugha
 *6* — Kozi za Beauty College
+*7* — Kidogokidogo hadi China
 
 Au andika:
 ORDER <bidhaa>
 BOOK <huduma>
 PAY <namba>
-STATUS <namba>
+CHINA
 
 Dar · Arusha · Dodoma
 0672 283 434`
@@ -504,6 +506,70 @@ router.post('/webhook', async (req, res) => {
       }
 
 
+
+      if (session.step === 'china_list') {
+        const list = (session.data.lastChinaList || []) as any[];
+        const asNum = parseInt(text, 10);
+        if (!(String(asNum) === text.trim() && asNum >= 1 && asNum <= list.length)) {
+          await reply(from, langOf(session) === 'en' ? 'Reply with a package number.' : 'Jibu namba ya package.');
+          return;
+        }
+        const p = list[asNum - 1];
+        session.step = 'china_name';
+        session.data = {
+          ...session.data,
+          chinaPackageId: p.id,
+          chinaSlug: p.slug,
+          chinaName: p.nameSw || p.nameEn,
+          chinaDaily: p.dailyAmount,
+          chinaTravel: p.travelBenefit,
+        };
+        await reply(
+          from,
+          `*${p.nameSw || p.nameEn}*\nTZS ${Number(p.dailyAmount).toLocaleString()}/siku\nTravel: TZS ${Number(p.travelBenefit).toLocaleString()}\n\n` +
+            (langOf(session) === 'en' ? 'Your full name?' : 'Jina lako kamili?')
+        );
+        return;
+      }
+
+      if (session.step === 'china_name') {
+        session.data.customerName = text;
+        session.step = 'idle';
+        const d = session.data;
+        const membershipNumber =
+          'CK-' +
+          new Date().toISOString().slice(0, 10).replace(/-/g, '') +
+          '-' +
+          Math.random().toString(36).slice(2, 6).toUpperCase();
+        try {
+          await prisma.chinaMembership.create({
+            data: {
+              membershipNumber,
+              packageId: d.chinaPackageId,
+              customerName: d.customerName,
+              customerPhone: from.startsWith('255') ? from : '255' + from.replace(/^0/, ''),
+              dailyAmount: d.chinaDaily,
+              travelBenefit: d.chinaTravel,
+              status: 'PENDING',
+              paymentStatus: 'PENDING',
+            },
+          });
+          const appUrl = (process.env.APP_URL || 'https://www.emish.store').replace(/\/$/, '');
+          const payUrl = `${appUrl}/pay-china.html?ref=${encodeURIComponent(membershipNumber)}&amount=${d.chinaDaily}&pkg=${encodeURIComponent(d.chinaName)}`;
+          await reply(
+            from,
+            (langOf(session) === 'en'
+              ? `✅ Membership *${membershipNumber}*\n${d.chinaName}\nDaily: TZS ${Number(d.chinaDaily).toLocaleString()}\n\nPay via:\n• Mixx by Yas *0718 700 736*\n• NMB *22610039401*\n\nUse reference: ${membershipNumber}\n\nDetails:\n`
+              : `✅ Usajili *${membershipNumber}*\n${d.chinaName}\nKutoa: TZS ${Number(d.chinaDaily).toLocaleString()}/siku\n\nLipa:\n• Mixx by Yas *0718 700 736*\n• NMB *22610039401*\n\nKumbukumbu: ${membershipNumber}\n\nMaelezo:\n`) +
+              payUrl
+          );
+        } catch (e: any) {
+          console.error('WA china join failed', e);
+          await reply(from, langOf(session) === 'en' ? 'Could not register. Type *7* again.' : 'Imeshindikana. Andika *7* tena.');
+        }
+        return;
+      }
+
       if (session.step === 'svc_cats') {
         const cats =
           session.data.categories ||
@@ -828,6 +894,50 @@ router.post('/webhook', async (req, res) => {
         (langOf(session) === 'en' ? '*Emish Beauty College — Courses*\n\n' : '*Emish Beauty College — Kozi*\n\n') +
           lines.join('\n\n') +
           foot
+      );
+      return;
+    }
+
+
+    // 7 — Kidogokidogo hadi China
+    if (upper === '7' || upper === 'CHINA' || upper === 'KIDOGO' || upper === 'KIDOGOKIDOGO' || upper.includes('CHINA')) {
+      const packages = await prisma.chinaPackage.findMany({
+        where: { isActive: true },
+        orderBy: { sortOrder: 'asc' },
+      });
+      if (!packages.length) {
+        await reply(
+          from,
+          langOf(session) === 'en'
+            ? 'China packages coming soon. Call 0672 283 434'
+            : 'Packages za China zinakuja. Piga 0672 283 434'
+        );
+        return;
+      }
+      session.step = 'china_list';
+      session.data = {
+        ...session.data,
+        lastChinaList: packages.map((p) => ({
+          id: p.id,
+          slug: p.slug,
+          nameEn: p.nameEn,
+          nameSw: p.nameSw,
+          dailyAmount: p.dailyAmount,
+          travelBenefit: p.travelBenefit,
+        })),
+      };
+      const lines = packages.slice(0, 12).map(
+        (p, i) =>
+          `*${i + 1}.* *${p.nameSw || p.nameEn}*\n  Kutoa: TZS ${p.dailyAmount.toLocaleString()}/siku\n  Travel: TZS ${p.travelBenefit.toLocaleString()}`
+      );
+      const more = packages.length > 12 ? `\n\n+${packages.length - 12} more on website` : '';
+      const foot =
+        langOf(session) === 'en'
+          ? `\n\nReply with a number to join.\nPay: Mixx 0718 700 736 or NMB 22610039401\nWeb: https://www.emish.store/china.html`
+          : `\n\nJibu namba ujiunge.\nLipa: Mixx 0718 700 736 au NMB 22610039401\nTovuti: https://www.emish.store/china.html`;
+      await reply(
+        from,
+        '*Emish · Kidogokidogo hadi China*\n\n' + lines.join('\n\n') + more + foot
       );
       return;
     }

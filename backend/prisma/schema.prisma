@@ -312,3 +312,45 @@ model CourseEnrollment {
   createdAt         DateTime      @default(now())
   updatedAt         DateTime      @updatedAt
 }
+
+// Emish Kidogokidogo hadi China — savings packages for China business journey
+model ChinaPackage {
+  id              String   @id @default(uuid())
+  slug            String   @unique
+  nameEn          String
+  nameSw          String
+  descriptionEn   String
+  descriptionSw   String
+  category        String   // jisevie | group | tier | big
+  dailyAmount     Int      // TSH per day contribution
+  travelBenefit   Int      // total travel/capital benefit shown on flyer
+  memberSlots     Int?     // group size if applicable
+  durationDays    Int?     // e.g. 250
+  durationMonths  Int?
+  notesEn         String?
+  notesSw         String?
+  isActive        Boolean  @default(true)
+  isFeatured      Boolean  @default(false)
+  sortOrder       Int      @default(0)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  memberships     ChinaMembership[]
+}
+
+model ChinaMembership {
+  id                String        @id @default(uuid())
+  membershipNumber  String        @unique
+  packageId         String
+  package           ChinaPackage  @relation(fields: [packageId], references: [id])
+  customerName      String
+  customerPhone     String
+  customerEmail     String?
+  notes             String?
+  dailyAmount       Int
+  travelBenefit     Int
+  status            String        @default("PENDING") // PENDING ACTIVE COMPLETED CANCELLED
+  paymentStatus     PaymentStatus @default(PENDING)
+  paymentMethod     String?       // MIXX | NMB | OTHER
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+}

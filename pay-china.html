@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="sw">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lipa Kidogokidogo China | Emish</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>tailwind.config={theme:{extend:{colors:{brandRed:'#9b1c1c',cream:'#fef7f0'}}}}</script>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="bg-cream min-h-screen text-gray-800">
+  <div class="max-w-md mx-auto px-4 py-8">
+    <a href="china.html" class="text-sm text-brandRed">← Packages</a>
+    <h1 class="text-xl font-bold text-brandRed mt-3 mb-1">Malipo — Kidogokidogo China</h1>
+    <p class="text-xs text-gray-500 mb-4">Mixx by Yas au NMB · Sinza Mori DSM</p>
+    <div id="summary" class="bg-white rounded-2xl border p-5 mb-4 shadow-sm">Loading…</div>
+    <div class="space-y-3">
+      <div class="bg-white border-2 border-brandRed rounded-2xl p-4">
+        <p class="font-semibold text-brandRed">1. Mixx by Yas</p>
+        <p class="text-2xl font-bold tracking-wide mt-1">0718 700 736</p>
+        <p class="text-xs text-gray-500">Weka kumbukumbu = namba ya usajili (CK-…)</p>
+      </div>
+      <div class="bg-white border rounded-2xl p-4">
+        <p class="font-semibold">2. NMB Bank</p>
+        <p class="font-bold mt-1">22610039401</p>
+        <p class="text-sm text-gray-600">NMB EMISH INTERPRISE</p>
+        <p class="text-xs text-gray-500 mt-1">Weka reference CK-… kwenye maelezo</p>
+      </div>
+    </div>
+    <p class="text-center text-sm mt-6">Baada ya kulipa, WhatsApp risiti:<br>
+      <a class="text-brandRed font-semibold" href="https://wa.me/255672283434">0672 283 434</a>
+    </p>
+    <p class="text-center text-xs text-gray-400 mt-4"><a href="index.html" class="underline">Nyumbani</a></p>
+  </div>
+  <script>
+    var API = (function(){var h=location.hostname;if(h==='localhost'||h==='127.0.0.1')return 'http://localhost:4000/api';return 'https://emish-api.onrender.com/api';})();
+    var params = new URLSearchParams(location.search);
+    var ref = params.get('ref') || '';
+    var amount = params.get('amount') || '';
+    var pkg = params.get('pkg') || '';
+    function money(n){return 'TSH '+new Intl.NumberFormat('en-TZ').format(Number(n)||0);}
+    async function load(){
+      var el=document.getElementById('summary');
+      if(!ref){el.innerHTML='<p class="text-red-600">Hakuna reference.</p>';return;}
+      try{
+        var r=await fetch(API+'/china/membership/'+encodeURIComponent(ref));
+        var j=await r.json();
+        var d=j.data||{};
+        amount=d.dailyAmount||amount;
+        el.innerHTML='<p class="text-xs text-gray-500">Usajili</p>'+
+          '<p class="font-bold text-lg">'+ (d.membershipNumber||ref) +'</p>'+
+          '<p class="text-sm">'+(d.packageName||pkg)+'</p>'+
+          '<p class="text-brandRed font-bold text-xl mt-2">'+money(amount)+' <span class="text-sm font-normal text-gray-500">/ siku</span></p>'+
+          '<p class="text-xs mt-1">Hali: '+(d.paymentStatus||'PENDING')+'</p>';
+      }catch(e){
+        el.innerHTML='<p class="font-bold">'+ref+'</p><p class="text-brandRed font-bold mt-2">'+money(amount)+' / siku</p><p class="text-sm text-gray-500">'+pkg+'</p>';
+      }
+    }
+    load();
+  </script>
+</body>
+</html>

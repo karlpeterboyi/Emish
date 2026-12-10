@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="sw">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kidogokidogo hadi China | Emish</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = { theme: { extend: {
+      colors: {
+        primary: { 50:'#fdf2f8',600:'#db2777',700:'#be185d',800:'#9d174d',900:'#831843' },
+        cream:'#fef7f0', brandRed:'#9b1c1c'
+      },
+      fontFamily: { display:['Playfair Display','serif'], sans:['Inter','system-ui','sans-serif'] }
+    }}}
+  </script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="bg-cream font-sans text-gray-800 antialiased">
+  <div class="bg-brandRed text-white text-center py-2 text-sm font-medium">
+    Emish · Kidogo kidogo mpaka China · Sinza Mori DSM · 0672 283 434
+  </div>
+  <nav class="sticky top-0 z-50 bg-white/95 backdrop-blur border-b shadow-sm">
+    <div class="max-w-6xl mx-auto px-4 h-14 flex items-center justify-between">
+      <a href="index.html" class="flex items-center gap-2">
+        <img src="images/brand/logo.jpg" alt="Emish" class="h-9 object-contain" onerror="this.style.display='none'">
+        <span class="font-display font-bold text-primary-900">Emish</span>
+      </a>
+      <div class="flex gap-3 text-sm">
+        <a href="products.html" class="text-gray-600">Shop</a>
+        <a href="courses.html" class="text-gray-600">Courses</a>
+        <a href="china.html" class="text-brandRed font-semibold">China</a>
+        <a href="booking.html" class="text-gray-600">Book</a>
+      </div>
+    </div>
+  </nav>
+
+  <header class="bg-gradient-to-b from-brandRed to-red-900 text-white py-12 px-4 text-center">
+    <p class="text-yellow-300 text-xs uppercase tracking-widest mb-2">Anza ulipo, timiza ndoto</p>
+    <h1 class="font-display text-3xl md:text-4xl font-bold mb-3">Kidogokidogo hadi China</h1>
+    <p class="max-w-2xl mx-auto text-red-100 text-sm md:text-base">
+      Jiunge na package ya uwekezaji kwa safari ya biashara China. Lipa kwa <strong>Mixx by Yas 0718 700 736</strong>
+      au <strong>NMB 22610039401</strong>.
+    </p>
+  </header>
+
+  <main class="max-w-6xl mx-auto px-4 py-10">
+    <div id="tabs" class="flex flex-wrap gap-2 mb-6 text-sm">
+      <button data-cat="all" class="tab active px-3 py-1.5 rounded-full bg-brandRed text-white">Zote</button>
+      <button data-cat="jisevie" class="tab px-3 py-1.5 rounded-full bg-white border">Super Jisevie</button>
+      <button data-cat="group" class="tab px-3 py-1.5 rounded-full bg-white border">Milioni packages</button>
+      <button data-cat="big" class="tab px-3 py-1.5 rounded-full bg-white border">Super Big</button>
+      <button data-cat="tier" class="tab px-3 py-1.5 rounded-full bg-white border">Platinum · Diamond · Copper</button>
+    </div>
+
+    <div id="list" class="grid md:grid-cols-2 lg:grid-cols-3 gap-5">
+      <p class="text-gray-500 col-span-full">Inapakia packages…</p>
+    </div>
+
+    <section id="joinBox" class="hidden mt-10 max-w-lg mx-auto bg-white rounded-2xl border shadow-lg p-6">
+      <h2 class="font-bold text-lg text-brandRed mb-1">Jiunge / Join package</h2>
+      <p id="joinPkg" class="text-sm text-gray-500 mb-4"></p>
+      <form id="joinForm" class="space-y-3">
+        <input type="hidden" id="pkgSlug">
+        <input required id="name" class="w-full border rounded-xl px-3 py-2.5" placeholder="Jina kamili *">
+        <input required id="phone" class="w-full border rounded-xl px-3 py-2.5" placeholder="Simu 07… *">
+        <input id="email" type="email" class="w-full border rounded-xl px-3 py-2.5" placeholder="Email (si lazima)">
+        <select id="payMethod" class="w-full border rounded-xl px-3 py-2.5">
+          <option value="MIXX">Mixx by Yas — 0718 700 736</option>
+          <option value="NMB">NMB Bank — 22610039401</option>
+        </select>
+        <button type="submit" class="w-full py-3 bg-brandRed text-white rounded-full font-semibold">Endelea malipo</button>
+      </form>
+      <p id="joinMsg" class="text-sm mt-3 text-center"></p>
+    </section>
+
+    <section class="mt-12 bg-white rounded-2xl border p-6">
+      <h3 class="font-bold text-brandRed mb-3">Jinsi ya kulipa / How to pay</h3>
+      <div class="grid sm:grid-cols-2 gap-4 text-sm">
+        <div class="border rounded-xl p-4 bg-red-50">
+          <p class="font-semibold">Mixx by Yas</p>
+          <p class="text-2xl font-bold tracking-wide mt-1">0718 700 736</p>
+          <p class="text-gray-600">Tumia namba ya usajili (CK-…) kama kumbukumbu</p>
+        </div>
+        <div class="border rounded-xl p-4 bg-slate-50">
+          <p class="font-semibold">NMB Bank</p>
+          <p class="text-lg font-bold mt-1">22610039401</p>
+          <p class="text-gray-600">NMB EMISH INTERPRISE · Sinza Mori DSM</p>
+        </div>
+      </div>
+      <p class="text-xs text-gray-500 mt-4">Baada ya kulipa, tuma risiti WhatsApp <a class="underline text-brandRed" href="https://wa.me/255672283434">0672 283 434</a>.</p>
+    </section>
+  </main>
+
+  <div id="site-footer"></div>
+  <script src="js/footer.js"></script>
+  <script>
+    var API = (function () {
+      var s = localStorage.getItem('emish_api_url') || localStorage.getItem('niffer_api_url');
+      var h = location.hostname;
+      if (h !== 'localhost' && h !== '127.0.0.1' && s && s.indexOf('localhost') >= 0) s = null;
+      if (s) return s.replace(/\/$/, '');
+      if (h === 'localhost' || h === '127.0.0.1') return 'http://localhost:4000/api';
+      return 'https://emish-api.onrender.com/api';
+    })();
+
+    function money(n) {
+      return 'TSH ' + new Intl.NumberFormat('en-TZ').format(n || 0);
+    }
+    var ALL = [];
+
+    function render(cat) {
+      var list = cat === 'all' ? ALL : ALL.filter(function (p) { return p.category === cat; });
+      var el = document.getElementById('list');
+      if (!list.length) {
+        el.innerHTML = '<p class="text-gray-500 col-span-full">Hakuna package. Seed catalog (SEED_CATALOG=1).</p>';
+        return;
+      }
+      el.innerHTML = list.map(function (p) {
+        var meta = [];
+        if (p.memberSlots) meta.push('Wanachama: ' + p.memberSlots);
+        if (p.durationDays) meta.push('Siku: ' + p.durationDays);
+        if (p.durationMonths) meta.push('Miezi: ' + p.durationMonths);
+        return '<article class="bg-white rounded-2xl border border-red-100 shadow-sm overflow-hidden flex flex-col" data-cat="' + p.category + '">' +
+          '<div class="bg-brandRed text-white p-4">' +
+            '<p class="text-xs text-yellow-200 uppercase">' + (p.category || '') + '</p>' +
+            '<h2 class="font-semibold text-lg leading-snug">' + p.nameSw + '</h2>' +
+            '<p class="text-xs text-red-100">' + p.nameEn + '</p>' +
+          '</div>' +
+          '<div class="p-4 flex-1 flex flex-col text-sm">' +
+            '<p><span class="text-gray-500">Kutoa / siku:</span> <strong class="text-brandRed">' + money(p.dailyAmount) + '</strong></p>' +
+            '<p class="mt-1"><span class="text-gray-500">Travel / faida:</span> <strong>' + money(p.travelBenefit) + '</strong></p>' +
+            (meta.length ? '<p class="text-xs text-gray-500 mt-2">' + meta.join(' · ') + '</p>' : '') +
+            (p.notesSw ? '<p class="text-xs text-gray-600 mt-2 border-t pt-2">' + p.notesSw + '</p>' : '') +
+            '<button type="button" class="join mt-4 w-full py-2.5 bg-brandRed text-white rounded-full text-sm font-medium" ' +
+              'data-slug="' + p.slug + '" data-name="' + String(p.nameSw).replace(/"/g,'') + '" data-daily="' + p.dailyAmount + '">Jiunge</button>' +
+          '</div></article>';
+      }).join('');
+      document.querySelectorAll('.join').forEach(function (b) {
+        b.onclick = function () {
+          document.getElementById('joinBox').classList.remove('hidden');
+          document.getElementById('pkgSlug').value = b.dataset.slug;
+          document.getElementById('joinPkg').textContent = b.dataset.name + ' · ' + money(b.dataset.daily) + ' / siku';
+          document.getElementById('joinBox').scrollIntoView({ behavior: 'smooth' });
+        };
+      });
+    }
+
+    document.querySelectorAll('#tabs .tab').forEach(function (btn) {
+      btn.onclick = function () {
+        document.querySelectorAll('#tabs .tab').forEach(function (x) {
+          x.classList.remove('active', 'bg-brandRed', 'text-white');
+          x.classList.add('bg-white', 'border');
+        });
+        btn.classList.add('active', 'bg-brandRed', 'text-white');
+        btn.classList.remove('bg-white', 'border');
+        render(btn.dataset.cat);
+      };
+    });
+
+    document.getElementById('joinForm').onsubmit = async function (e) {
+      e.preventDefault();
+      var msg = document.getElementById('joinMsg');
+      msg.textContent = 'Inatuma…';
+      try {
+        var r = await fetch(API + '/china/join', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            packageSlug: document.getElementById('pkgSlug').value,
+            customerName: document.getElementById('name').value.trim(),
+            customerPhone: document.getElementById('phone').value.trim(),
+            customerEmail: document.getElementById('email').value.trim(),
+            paymentMethod: document.getElementById('payMethod').value
+          })
+        });
+        var j = await r.json();
+        if (!r.ok) throw new Error(j.error || j.message || 'Imeshindikana');
+        var d = j.data;
+        location.href = 'pay-china.html?ref=' + encodeURIComponent(d.membershipNumber) +
+          '&amount=' + d.dailyAmount + '&pkg=' + encodeURIComponent(d.packageNameSw || d.packageName || '');
+      } catch (err) {
+        msg.textContent = err.message || 'Error';
+        msg.className = 'text-sm mt-3 text-center text-red-600';
+      }
+    };
+
+    async function load() {
+      try {
+        var r = await fetch(API + '/china');
+        var j = await r.json();
+        ALL = j.data || [];
+        render('all');
+      } catch (e) {
+        document.getElementById('list').innerHTML = '<p class="text-red-600">API haipatikani. Angalia backend.</p>';
+      }
+    }
+    load();
+  </script>
+</body>
+</html>

@@ -1,6 +1,7 @@
 import { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcryptjs';
-import { EMISH_SERVICES, EMISH_SERVICE_CATEGORIES, EMISH_PRODUCTS, EMISH_COURSES } from './emish-catalog';
+import { EMISH_SERVICES, EMISH_SERVICE_CATEGORIES, EMISH_PRODUCTS, EMISH_COURSES, EMISH_CHINA_PACKAGES } from './emish-catalog';
+// china packages imported below if available
 
 const prisma = new PrismaClient();
 
@@ -447,6 +448,50 @@ async function main() {
     });
   }
   console.log('   Courses:', EMISH_COURSES.length);
+
+  // —— Kidogokidogo hadi China ——
+  for (const p of EMISH_CHINA_PACKAGES) {
+    await prisma.chinaPackage.upsert({
+      where: { slug: p.slug },
+      update: {
+        nameEn: p.nameEn,
+        nameSw: p.nameSw,
+        descriptionEn: p.descriptionEn,
+        descriptionSw: p.descriptionSw,
+        category: p.category,
+        dailyAmount: p.dailyAmount,
+        travelBenefit: p.travelBenefit,
+        memberSlots: p.memberSlots ?? null,
+        durationDays: p.durationDays ?? null,
+        durationMonths: p.durationMonths ?? null,
+        notesEn: p.notesEn ?? null,
+        notesSw: p.notesSw ?? null,
+        isFeatured: p.isFeatured,
+        sortOrder: p.sortOrder,
+        isActive: true,
+      },
+      create: {
+        slug: p.slug,
+        nameEn: p.nameEn,
+        nameSw: p.nameSw,
+        descriptionEn: p.descriptionEn,
+        descriptionSw: p.descriptionSw,
+        category: p.category,
+        dailyAmount: p.dailyAmount,
+        travelBenefit: p.travelBenefit,
+        memberSlots: p.memberSlots ?? null,
+        durationDays: p.durationDays ?? null,
+        durationMonths: p.durationMonths ?? null,
+        notesEn: p.notesEn ?? null,
+        notesSw: p.notesSw ?? null,
+        isFeatured: p.isFeatured,
+        sortOrder: p.sortOrder,
+        isActive: true,
+      },
+    });
+  }
+  console.log('   China packages:', EMISH_CHINA_PACKAGES.length);
+
 
   console.log('   Settings: commission 5% products + services');
 

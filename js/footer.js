@@ -19,6 +19,7 @@
             '<a href="products.html">Shop</a>' +
             '<a href="services.html">Services</a>' +
             '<a href="courses.html">Courses</a>' +
+            '<a href="china.html">China</a>' +
             '<a href="booking.html">Book</a>' +
             '<a href="referral.html">Refer & Earn</a>' +
             '<a href="privacy.html">Privacy</a>' +
