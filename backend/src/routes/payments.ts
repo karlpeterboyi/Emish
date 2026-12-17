@@ -19,7 +19,7 @@ router.post('/initiate', async (req, res, next) => {
     if (order.paymentStatus === 'COMPLETED') throw new AppError('Order already paid', 400);
 
     if (!pesapal.isPesapalConfigured()) {
-      const appUrl = (process.env.APP_URL || 'http://localhost:3000').replace(/\/$/, '');
+      const appUrl = (process.env.APP_URL || (process.env.NODE_ENV === 'production' ? 'https://emish-web.onrender.com' : 'http://localhost:3000')).replace(/\/$/, '');
       return res.json({
         success: true,
         demo: true,
@@ -48,7 +48,7 @@ router.post('/initiate', async (req, res, next) => {
       amount: order.total,
       description: `Emish Beauty Spa Order ${order.orderNumber}`.slice(0, 100),
       callback_url: (() => {
-        const appUrl = (process.env.APP_URL || 'http://localhost:3000').replace(/\/$/, '');
+        const appUrl = (process.env.APP_URL || (process.env.NODE_ENV === 'production' ? 'https://emish-web.onrender.com' : 'http://localhost:3000')).replace(/\/$/, '');
         const base =
           process.env.PESAPAL_CALLBACK_URL ||
           `${appUrl}/payment-callback.html`;
@@ -390,7 +390,7 @@ router.post('/initiate-booking', async (req, res, next) => {
     if (!booking) throw new AppError('Booking not found', 404);
     if (booking.paymentStatus === 'COMPLETED') throw new AppError('Booking already paid', 400);
 
-    const appUrl = (process.env.APP_URL || 'http://localhost:3000').replace(/\/$/, '');
+    const appUrl = (process.env.APP_URL || (process.env.NODE_ENV === 'production' ? 'https://emish-web.onrender.com' : 'http://localhost:3000')).replace(/\/$/, '');
 
     if (!pesapal.isPesapalConfigured()) {
       return res.json({
@@ -646,7 +646,7 @@ router.post('/initiate-course', async (req, res, next) => {
     if (!row) throw new AppError('Enrollment not found', 404);
     if (row.paymentStatus === 'COMPLETED') throw new AppError('Already paid', 400);
 
-    const appUrl = (process.env.APP_URL || 'http://localhost:3000').replace(/\/$/, '');
+    const appUrl = (process.env.APP_URL || (process.env.NODE_ENV === 'production' ? 'https://emish-web.onrender.com' : 'http://localhost:3000')).replace(/\/$/, '');
 
     if (!pesapal.isPesapalConfigured()) {
       return res.json({

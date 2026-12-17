@@ -302,7 +302,7 @@ router.post('/webhook', async (req, res) => {
               },
             },
           });
-          const appUrl = (process.env.APP_URL || 'https://www.emish.store').replace(/\/$/, '');
+          const appUrl = (process.env.APP_URL || 'https://emish-web.onrender.com').replace(/\/$/, '');
           const payUrl = `${appUrl}/pay.html?order=${encodeURIComponent(order.orderNumber)}&amount=${order.total}`;
           await reply(
             from,
@@ -381,7 +381,7 @@ router.post('/webhook', async (req, res) => {
               paymentStatus: 'PENDING',
             },
           });
-          const appUrl = (process.env.APP_URL || 'https://www.emish.store').replace(/\/$/, '');
+          const appUrl = (process.env.APP_URL || 'https://emish-web.onrender.com').replace(/\/$/, '');
           const payUrl = `${appUrl}/pay.html?booking=${encodeURIComponent(booking.bookingNumber)}&amount=${booking.price}&type=booking`;
           await reply(
             from,
@@ -484,7 +484,7 @@ router.post('/webhook', async (req, res) => {
               paymentStatus: 'PENDING',
             },
           });
-          const appUrl = (process.env.APP_URL || 'https://www.emish.store').replace(/\/$/, '');
+          const appUrl = (process.env.APP_URL || 'https://emish-web.onrender.com').replace(/\/$/, '');
           const payUrl = `${appUrl}/pay.html?booking=${encodeURIComponent(enrollment.enrollmentNumber)}&amount=${enrollment.price}&type=course`;
           await reply(
             from,
@@ -554,7 +554,7 @@ router.post('/webhook', async (req, res) => {
               paymentStatus: 'PENDING',
             },
           });
-          const appUrl = (process.env.APP_URL || 'https://www.emish.store').replace(/\/$/, '');
+          const appUrl = (process.env.APP_URL || 'https://emish-web.onrender.com').replace(/\/$/, '');
           const payUrl = `${appUrl}/pay-china.html?ref=${encodeURIComponent(membershipNumber)}&amount=${d.chinaDaily}&pkg=${encodeURIComponent(d.chinaName)}`;
           await reply(
             from,
@@ -933,8 +933,8 @@ router.post('/webhook', async (req, res) => {
       const more = packages.length > 12 ? `\n\n+${packages.length - 12} more on website` : '';
       const foot =
         langOf(session) === 'en'
-          ? `\n\nReply with a number to join.\nPay: Mixx 0718 700 736 or NMB 22610039401\nWeb: https://www.emish.store/china.html`
-          : `\n\nJibu namba ujiunge.\nLipa: Mixx 0718 700 736 au NMB 22610039401\nTovuti: https://www.emish.store/china.html`;
+          ? `\n\nReply with a number to join.\nPay: Mixx 0718 700 736 or NMB 22610039401\nWeb: https://emish-web.onrender.com/china.html`
+          : `\n\nJibu namba ujiunge.\nLipa: Mixx 0718 700 736 au NMB 22610039401\nTovuti: https://emish-web.onrender.com/china.html`;
       await reply(
         from,
         '*Emish · Kidogokidogo hadi China*\n\n' + lines.join('\n\n') + more + foot
@@ -1055,7 +1055,7 @@ router.post('/webhook', async (req, res) => {
             },
           },
         });
-        const appUrl = (process.env.APP_URL || 'https://emishbeautyspa.co.tz').replace(/\/$/, '');
+        const appUrl = (process.env.APP_URL || 'https://emish-web.onrender.com').replace(/\/$/, '');
         const payUrl = `${appUrl}/pay.html?order=${encodeURIComponent(order.orderNumber)}&amount=${order.total}`;
         await reply(
           from,
@@ -1208,7 +1208,7 @@ router.post('/webhook', async (req, res) => {
             paymentStatus: 'PENDING',
           },
         });
-        const appUrl = (process.env.APP_URL || 'https://emishbeautyspa.co.tz').replace(/\/$/, '');
+        const appUrl = (process.env.APP_URL || 'https://emish-web.onrender.com').replace(/\/$/, '');
         const payUrl = `${appUrl}/pay.html?booking=${encodeURIComponent(booking.bookingNumber)}&amount=${booking.price}&type=booking`;
         await reply(
           from,
@@ -1232,7 +1232,7 @@ router.post('/webhook', async (req, res) => {
       if (ref.toUpperCase().startsWith('EC-')) {
         const enr = await prisma.courseEnrollment.findUnique({ where: { enrollmentNumber: ref } });
         if (enr) {
-          const appUrl = (process.env.APP_URL || 'https://www.emish.store').replace(/\/$/, '');
+          const appUrl = (process.env.APP_URL || 'https://emish-web.onrender.com').replace(/\/$/, '');
           await reply(
             from,
             `Pay course ${ref}:
@@ -1242,7 +1242,7 @@ ${appUrl}/pay.html?booking=${encodeURIComponent(ref)}&amount=${enr.price}&type=c
         }
       }
 
-      const appUrl = (process.env.APP_URL || 'https://emishbeautyspa.co.tz').replace(/\/$/, '');
+      const appUrl = (process.env.APP_URL || 'https://emish-web.onrender.com').replace(/\/$/, '');
       if (ref?.startsWith('EB-')) {
         const b = await prisma.booking.findUnique({ where: { bookingNumber: ref } });
         if (!b) {
@@ -1282,6 +1282,29 @@ router.get('/status', (_req, res) => {
     phoneIdSet: Boolean(process.env.WHATSAPP_PHONE_ID && !String(process.env.WHATSAPP_PHONE_ID).includes('your_')),
     tokenSet: Boolean(process.env.WHATSAPP_TOKEN && !String(process.env.WHATSAPP_TOKEN).includes('your_')),
     webhookPath: '/api/whatsapp/webhook',
+    webhookUrlHint: 'https://emish-api.onrender.com/api/whatsapp/webhook',
+  });
+});
+
+/** Admin test: GET /api/whatsapp/test-send?phone=2557...&key=YOUR_WHATSAPP_TEST_KEY */
+router.get('/test-send', async (req, res) => {
+  const key = String(req.query.key || '');
+  const expected = process.env.WHATSAPP_TEST_KEY || process.env.JWT_SECRET || '';
+  if (!expected || key !== expected) {
+    return res.status(403).json({ success: false, error: 'Forbidden — set WHATSAPP_TEST_KEY and pass ?key=' });
+  }
+  const phone = String(req.query.phone || process.env.WHATSAPP_ADMIN_PHONE || '');
+  if (!phone) {
+    return res.status(400).json({ success: false, error: 'phone query required e.g. 255672283434' });
+  }
+  const ok = await sendWhatsApp(phone, 'Emish test ✅ Bot is working. Reply HI for menu.');
+  res.json({
+    success: ok,
+    to: phone,
+    configured: isWhatsAppConfigured(),
+    hint: ok
+      ? 'Message accepted by Meta — check the phone.'
+      : 'Meta rejected send. Check Render logs for Graph API error (token, phone id, or allowed recipients).',
   });
 });
 

@@ -8,7 +8,7 @@ const router = Router();
 
 function publicBase(req: AuthRequest): string {
   const fromEnv = (process.env.API_PUBLIC_URL || process.env.APP_URL || '').replace(/\/$/, '');
-  if (fromEnv && !fromEnv.includes('emish.store')) {
+  if (fromEnv && !fromEnv.includes('emish-web.onrender.com') && !fromEnv.includes('emish.store')) {
     // Prefer API host when APP_URL is the static site
   }
   const apiPublic = (process.env.API_PUBLIC_URL || '').replace(/\/$/, '');

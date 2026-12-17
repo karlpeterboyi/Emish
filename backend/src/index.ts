@@ -61,6 +61,24 @@ const authLimiter = rateLimit({
 app.use('/api/', generalLimiter);
 app.use('/api/auth/', authLimiter);
 
+// Root — browsers hitting the API host
+app.get('/', (_req, res) => {
+  res.type('html').send(`<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Emish API</title>
+<style>body{font-family:system-ui;max-width:560px;margin:3rem auto;padding:0 1rem;line-height:1.5}
+a{color:#be185d}code{background:#f3f4f6;padding:2px 6px;border-radius:4px}</style></head>
+<body>
+  <h1>Emish Beauty Spa API</h1>
+  <p>This host is the <strong>backend API</strong>, not the website.</p>
+  <ul>
+    <li>Website: <a href="https://emish-web.onrender.com">emish-web.onrender.com</a></li>
+    <li>Health: <a href="/api/health"><code>/api/health</code></a></li>
+    <li>WhatsApp status: <a href="/api/whatsapp/status"><code>/api/whatsapp/status</code></a></li>
+    <li>Webhook: <code>POST /api/whatsapp/webhook</code></li>
+  </ul>
+</body></html>`);
+});
+
 // Health
 app.get('/api/health', (_req, res) => {
   res.json({
